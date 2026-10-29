@@ -15,7 +15,7 @@ Bu belge projenin tek plan kaynağıdır. Fazların durumu `ILERLEME.md` dosyas�
 
 ### İkincil ve keşif amaçlı sorular
 - **RQ2 (kaynak havuzu):** Ön eğitim havuzu yalnız depremlerden, deprem dışı afetlerden ya da hepsinden oluştuğunda Türkiye'ye aktarım nasıl değişir?
-  - Yalnız deprem havuzu ince: Türkiye dışında yaklaşık 807 yıkılmış bina var, bunun 791'i Noto depreminde.
+  - Yalnız deprem havuzu ince: Türkiye dışında yaklaşık 807 yıkılmış bina var, bunun 791'i Noto depreminde (F1'de doğrulanacak).
   - Bu yüzden sonuç genel bir "afet türü" bulgusu olarak değil, "bu havuzlarla gözlenen fark" olarak sunulur.
 - **RQ3 (optik yokluğu):** Uygun afet öncesi optik görüntü yokken yalnız SAR ile ne kadar başarı korunur? Eğitimde optiği rastgele kapatmak (modality dropout) bu kaybı azaltır mı?
 
@@ -48,12 +48,12 @@ Bu belge projenin tek plan kaynağıdır. Fazların durumu `ILERLEME.md` dosyas�
 2. P3: hibrit kol. Soğuk başlangıç tetiklenirse (Bölüm 4) bu madde 1. sıraya çıkar.
 3. P4: RQ3, aday havuzunun tamamıyla
 4. P3: %7,5, %10, %15, %20 bütçeleri
-5. P2: RQ2 (keşif)
+5. P2: RQ2 (keşif). Her havuz için tam eğitim gerektirdiğinden en pahalı genişletme. F2 ölçümüne göre U-Net ve kısaltılmış eğitimle küçültülebilir ya da tamamen çıkarılabilir.
 6. P3: %5'te "her turda sıfırdan eğitim" duyarlılık testi
 7. P4: RQ3, %5 bütçede
 8. İkinci bildiri
 
-F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çekirdeğidir. Genişletmeler, B planlarında kısaltılabilecek kısımlar olarak yazılır.
+F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çekirdeğidir. Genişletmeler, B planlarında kısaltılabilecek kısımlar olarak yazılır. Öneri: RQ2 başvuruda ayrı bir iş paketi olmaz, yöntem içinde "ek analiz" olarak yazılır.
 
 ---
 
@@ -68,18 +68,19 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | Birincil ölçüt | %5 sorgu bütçesinde, test bloklarında bina düzeyi yıkılmış recall |
 | Yan ölçütler | yıkılmış precision ve F1, sınıf bazlı F1, macro-F1, karışıklık matrisi, piksel mIoU (BRIGHT ile kıyas), AULC |
 | Bölme | Türkiye içi coğrafi bloklar: aday havuzu ve test. Aralarında tampon var. Türkiye'de ayrı doğrulama seti yok (Bölüm 4) |
-| Başlangıç modeli | `ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth` (Zenodo 15349462): BRIGHT'ın Türkiye'yi hiç görmemiş modeli |
+| Başlangıç modeli | `ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth` (Zenodo 15349462, 268,8 MB; varlığı doğrulandı): BRIGHT'ın Türkiye'yi hiç görmemiş modeli. Aynı kayıtta U-Net karşılığı ve Noto için Noto'yu görmemiş modeller de var |
 | Model ailesi | DamageFormer (ana), U-Net (kontrol) |
 | Eğitim rejimi | Her turda bir önceki turun ağırlıklarından devam (warm-start). Her turda eşit eğitim miktarı. Erken durdurma ve checkpoint seçimi yok; son ağırlıklar kullanılır |
 | Hesaplama | Eğitim Kaggle ve Colab'da (T4/P100). Yerel GTX 1050 (3 GB) yalnız veri betikleri ve küçük kod testleri için |
-| Yayın | Zorunlu çıktı bitirme raporu ve bir bildiri: SİU 2027 (son gün 1 Şubat) ya da UBMK/ASYU 2027. Konferans ücreti 2209-A bütçesine yazılamaz |
+| Yayın | Zorunlu çıktılar bitirme raporu ve bir bildiri. Hedef bildiri UBMK ya da ASYU 2027 (2027 tarihleri ilan edilmedi; 2026'da son gün haziranda). SİU 2027 yalnız P1 ve erken P3 sonuçları yetişirse: son gün 1 Şubat 2027, en fazla 4 sayfa, Türkçe (doğrulandı). Konferans ücreti 2209-A bütçesine yazılamaz |
 
 ### F1–F3'te kesinleşecek açık kararlar
 | Konu | Varsayılan | Ne zaman, neye göre |
 |---|---|---|
 | Sınıf kodları | Beklenti: 0 arka plan, 1 hasarsız, 2 hasarlı, 3 yıkılmış. Doğrulanmadan kullanılmaz | F1, dosyadan okunur. Dönüşüm tablosu protokolde sabitlenir |
 | Karo sınırında bölünen bina | Karo başına ayrı örnek mi, birleştirme mi? | F1, verideki sıklığa göre; sayımlarda tutarlı uygulanır |
-| Tur başına eğitim miktarı | Etiketli bina sayısına bağlı kural (ör. etiketli küme üzerinde sabit sayıda epoch eşdeğeri, üst sınırlı). Aynı bütçede bütün kollar aynı miktarı alır | F2 süre ölçümü ve F3 |
+| Tur başına eğitim miktarı | Etiketli bina sayısına bağlı kural (ör. etiketli küme üzerinde sabit sayıda epoch eşdeğeri, üst sınırlı). Aynı bütçede bütün kollar aynı miktarı alır | Seçim yöntemi F3'te yazılır; seçim P1'de vekil hedefte (Noto) yapılır |
+| İnce ayar verisi | Türkiye'deki etiketli binalar + sabit oranda kaynak olay karoları. Az etiketle ince ayarda modelin kaynak bilgisini unutmasını önlemek için. Seçenek: yalnız Türkiye | Seçim yöntemi F3'te; seçim P1'de vekil hedefte (Noto) |
 | Arka plan pikselleri | Kayba dahil (Bölüm 5) | F3; P1'de "yok say" seçeneğiyle karşılaştırılır |
 | Bina düzeyine aktarım | Ortalama olasılık (Bölüm 5). Çoğunluk oyu ve sınıf ağırlıklı oyla karşılaştırılır | P1, yalnız Türkiye dışı olayların doğrulama verisinde |
 | k-center özellikleri | Karar katmanından önceki özellik haritası, ayak izi içinde ortalanır, L2 normalize edilir | F3; katman adı koda bakılarak sabitlenir |
@@ -95,7 +96,7 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | **Aday havuzu (P)** | Aday havuzu bloklarındaki bütün bina örnekleri. Sayısı N_P |
 | **Sorgu bütçesi** | Aktif öğrenmenin eğitim için etiketini açtığı bina sayısı ÷ N_P. %1'lik başlangıç dahil. "%5" her zaman bu oran demektir |
 | **Test (T)** | Test bloklarındaki binalar. Hiçbir karara girmez; yalnız raporlama içindir |
-| **Doğrulama** | Türkiye'de ayrı doğrulama seti yok. Tasarım kararları (aktarım yöntemi, kayıp fonksiyonu, eğitim miktarı kuralı) Türkiye dışı olayların doğrulama verisinde verilir. Zenodo'da Noto için de sıfır örnekli model varsa, Noto aynı az etiket protokolüyle "vekil hedef" olarak denenebilir |
+| **Doğrulama** | Türkiye'de ayrı doğrulama seti yok. Tasarım kararları Türkiye dışında verilir:<br>• Aktarım yöntemi ve arka plan maskesi: Türkiye dışı olayların doğrulama verisinde.<br>• Eğitim miktarı kuralı ve ince ayar verisi: Noto depremini "vekil hedef" alarak. Noto'yu hiç görmemiş hazır DamageFormer modeli kullanılır (Zenodo'da var, doğrulandı) ve aynı az etiket protokolü uygulanır.<br>Bu kararlar Türkiye test etiketlerini görmez. |
 | **Toplam etiketleme maliyeti** | Türkiye'de açılan etiketlerin toplamı, yani sorgu bütçesinin kendisi. Gizli bir doğrulama maliyeti yoktur. Bu, yeni bir afette gerçekçi olan durumdur |
 
 **Örnek hesap (yer tutucu):** N_P = 90.000 ise %1 = 900 bina, %5 = 4.500 bina. Gerçek sayılar F1'den sonra yazılır.
@@ -139,8 +140,12 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 2. **Test örneklemesi:** Bağımsız birim test bloklarıdır. Bloklar yerine koyarak 10.000 kez yeniden örneklenir (blok bootstrap). Her örneklemde tohum ortalamalı Δ hesaplanır ve %95 güven aralığı çıkarılır.
 
 ### Karar kuralı ve raporlama
-- İki strateji rastgeleyle karşılaştırıldığı için Holm düzeltmesi uygulanır.
-- **Karar kuralı:** Düzeltilmiş %95 güven aralığının alt sınırı sıfırın üstündeyse H1 "desteklendi" denir. Aralık sıfırı içeriyorsa "desteklenmedi" denir. Her iki durumda da etki büyüklüğü (yüzde puan) verilir.
+- İki strateji rastgeleyle karşılaştırıldığı için güven aralıkları Bonferroni düzeltmesiyle %97,5 düzeyinde hesaplanır.
+- **Karar kuralı:** Bir strateji için H1 ancak iki koşul birlikte sağlanırsa "desteklendi" denir. Aksi halde "desteklenmedi" denir. Her iki durumda da etki büyüklüğü (yüzde puan) verilir.
+  - (a) Tohum ortalamalı Δ'nın %97,5 blok bootstrap güven aralığının alt sınırı sıfırın üstünde.
+  - (b) Δ bütün tohumlarda pozitif.
+
+  Koşul (b), bootstrap'ın yakalamadığı eğitim rastgeleliğini karara katar.
 - **Ek raporlar:** AULC (%1–%5), karışıklık matrisleri, her tohumun eğrisi.
 
 ### Yeterlilik ölçütleri
@@ -163,6 +168,8 @@ Veri bu hedeflere izin vermiyorsa ulaşılan değerler ve doğurduğu sınırlı
 - **Eşitleme:** Havuzlar bina sayısında eşitlenir (en küçük havuza alt örnekleme). Eşitlenemeyen farklar raporlanır.
 - **Havuz özellikleri tablosu:** olay sayısı, karo sayısı, sınıf başına bina, sensörler ve çözünürlük.
 - **Maliyet uyarısı:** Her havuz için önceden eğitilmiş omurgadan tam eğitim gerekir. Bu, en pahalı ikincil deneydir. 3 havuz × 3 tohum = 9 tam eğitim; "tümü, tam boyut" referansı hazır modelle karşılanır.
+  - BRIGHT'ın tam eğitimi 50.000 iterasyon. Tek bir T4'te bu, haftalık ücretsiz kotayı tek başına aşabilir.
+  - F2 ölçümünden sonra üç seçenekten biri seçilir: U-Net ve kısaltılmış eğitimle küçültmek, tohum sayısını azaltmak ya da RQ2'yi çıkarmak.
 - **Test:** Türkiye'de sıfır örnekli ve %5 rastgele etiketle.
 
 ### RQ3: optik yokluğu
@@ -175,6 +182,7 @@ Veri bu hedeflere izin vermiyorsa ulaşılan değerler ve doğurduğu sınırlı
 
 - Bütün koşullar aynı başlangıç ağırlığından ve aynı veriyle eğitilir. K2 ile K3 yalnız optiğin sıfırlanma olasılığında ayrışır (1 ve p).
 - "Sıfır" = normalize edilmiş uzayda sıfır tensör.
+- Bina sınırları test sırasında da verildiği için, optik kapatıldığında modelin binayı bulma yeteneği kaybolsa bile değerlendirme etkilenmez. Ölçülen şey yalnızca hasar sınıflandırmasındaki kayıptır.
 
 ---
 
@@ -204,7 +212,7 @@ Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Çıktılar
 **Bitti:** ARBİS tamam, Kaggle'da GPU açılıyor, form alanları elimizde.
 
 ### F1 · Veri pilotu (29–31 Ekim)
-1. Türkiye bina etiketlerini (instance sürümü), hedef maskeleri ve karoların konum bilgisini indir. Zenodo'daki hazır model dosyalarını listele (Noto için sıfır örnekli model var mı?).
+1. Türkiye bina etiketlerini (instance sürümü), hedef maskeleri ve karoların konum bilgisini indir. Hazır modellerin varlığı doğrulandı: Türkiye ve Noto için, onları hiç görmemiş DamageFormer ve U-Net modelleri Zenodo 15349462'de.
 2. Sınıf kodlarını ve etiket biçimini dosyadan oku. Dönüşüm tablosunu yaz.
 3. Bina birimini netleştir: karo sınırında bölünen binalar, çakışan ayak izleri, çok küçük binalar.
 4. Karo ve bina bazında sınıf sayımlarını çıkar; kaynak olaylar için de (RQ2 havuz tablosu).
@@ -284,10 +292,12 @@ Takip edilir.
 
 2209-A proje süresi sonuçların ilanından itibaren 12 aydır; ilan muhtemelen Mayıs 2027'de. Bitirme kapsamındaki çalışma Kasım 2026'da başlar. İlandan önce yapılan işler başvuruda ön çalışma olarak anlatılır.
 
+Fazların yanındaki iş paketi eşlemesi taslaktır; F4'te kesinleşir.
+
 ### P0 · Altyapı (Kasım – Aralık 2026) → İP1
 - Veri yükleyici, manifest ve eğitim maskesi üretimi (Bölüm 5)
 - Ölçüm modülü: bina düzeyi recall, precision, F1, karışıklık matrisi, mIoU, AULC. Elle hesaplanmış oyuncak örnekte doğrulanır.
-- İstatistik modülü: blok bootstrap ve Holm
+- İstatistik modülü: blok bootstrap, Bonferroni düzeltmeli güven aralıkları ve Bölüm 6'daki karar kuralı
 - YAML konfigürasyon, tohum yönetimi, `deneyler.csv`
 
 **Bitti:** Eğitim → tahmin → bina ölçümü → kayıt zinciri tek komutla çalışıyor. Ölçüm modülü oyuncak örnekte doğru.
@@ -296,10 +306,11 @@ Takip edilir.
 - Alt sınır: sıfır örnekli model, bizim test bloklarımızda
 - Üst sınır: aday havuzunun tamamıyla ince ayar
 - Bina düzeyine aktarım yöntemi ve arka plan maskesi kararı: Türkiye dışı olayların doğrulama verisinde verilir ve dondurulur
+- Vekil hedef denemeleri (Noto): eğitim miktarı kuralı ve ince ayar verisi (yalnız hedef / kaynak karışık) seçilir ve dondurulur. Ayrıca her bütçede ince ayarlı modelin sıfır örnekli modelden kötü olmadığı burada kontrol edilir
 
 **Bitti:** Alt ve üst sınır belli. Aktarım yöntemi donduruldu.
 
-### P2 · Kaynak havuzları, keşif (genişletme 5) → İP2
+### P2 · Kaynak havuzları, keşif (genişletme 5) → başvuruda ek analiz
 Bölüm 7'deki tasarım. **Bitti:** Havuz farkları ve havuz özellikleri tablosu raporlandı.
 
 ### P3 · Aktif öğrenme, ana deney (Ocak – Nisan 2027) → İP3
@@ -335,7 +346,8 @@ Bölüm 7'deki dört koşul. **Bitti:** Her koşul ayrı satırda; eğitim girdi
 | Testte yıkılmış bina veya bağımsız blok az | Düşük–orta | Bölme F1'de yeniden tasarlanır; olmuyorsa sınırlılık yazılır |
 | Yalnız deprem havuzu çok ince | Yüksek | RQ2 keşif amaçlı; havuz özellikleri tablosu ve açık sınırlılık |
 | Soğuk başlangıç | Orta | Hibrit kol tetiklenir; başlangıçtaki yıkılmış sayısı her tohum için raporlanır |
-| Hazır model yüklenmez veya tutarsız | Düşük | Kısa U-Net başlangıç çizgisi |
+| Hazır model yüklenmez veya tutarsız | Düşük | Hazır U-Net modeli ya da kısa bir U-Net eğitimi |
+| Az etiketle ince ayarda model kaynak bilgisini unutur, sıfır örnekli modelden kötüleşir | Orta | Kaynak karolarla karışık ince ayar ve eğitim miktarı kuralı, P1'de vekil hedefte (Noto) seçilir |
 | Coğrafi sızıntı | Düşük | Tampon bölge ve manifest kontrolü |
 | Lisans kısıtı | Düşük | Ticari olmayan kullanım, atıf, veri yeniden dağıtılmaz |
 

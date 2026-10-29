@@ -27,3 +27,10 @@
   - istatistik ve yeterlilik ölçütleri
   - RQ2/RQ3 koşul tabloları
   - tam koşu matrisi şartı
+- **29 Eki 2026:** Gözden geçirme düzeltmeleri (karar 003):
+  - istatistik karar kuralı düzeltildi
+  - kaynak karışık ince ayar seçeneği eklendi
+  - Noto vekil hedef olarak belirlendi
+  - RQ2 başvuruda ek analiz oldu
+  - ana bildiri hedefi UBMK/ASYU oldu
+  - Zenodo modelleri ve SİU tarihleri doğrulandı

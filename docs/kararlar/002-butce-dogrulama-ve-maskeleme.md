@@ -18,7 +18,7 @@ Plan gözden geçirilirken üç belirsizlik ortaya çıktı:
   - etiketi açılmamış bina pikselleri → yok sayılır
   - ayak izi dışı → arka plan
 - **Bina tahmini:** Arka plan dışındaki üç sınıfın normalize olasılıkları ayak izi içinde ortalanır.
-- **İstatistik:** Birincil karşılaştırma, %5'te (strateji − rastgele) yıkılmış recall farkıdır.
+- **İstatistik** (karar kuralı 003 ile değiştirildi): Birincil karşılaştırma, %5'te (strateji − rastgele) yıkılmış recall farkıdır.
   - Tohum değişkenliği ayrı raporlanır.
   - Test belirsizliği blok bootstrap ile hesaplanır; birim test bloğudur.
   - Holm düzeltmesi uygulanır.
