@@ -2,236 +2,350 @@
 
 **Proje:** Optik ve SAR Uydu Görüntüleriyle Deprem Sonrası Bina Hasar Tespiti: 2023 Türkiye Depreminde Az Etiketle Uyarlama
 **Yürütücü:** Emirhan Oktay (Kocaeli Üniversitesi, Bilişim Sistemleri Mühendisliği)
-**Kapsam:** TÜBİTAK 2209-A başvurusu (son gün 11 Kasım 2026, 17:30) ve bitirme projesi.
+**Kapsam:** TÜBİTAK 2209-A başvurusu (son gün 11 Kasım 2026, 17:30) ve bitirme projesi
 
-Bu belge projenin tek plan kaynağıdır. Fazların durumu `ILERLEME.md` dosyasında, kararlar ise `kararlar/` klasöründe tutulur.
+Bu belge projenin tek plan kaynağıdır. Fazların durumu `ILERLEME.md` dosyasında, kararlar `kararlar/` klasöründe tutulur.
 
 ---
 
 ## 1. Araştırma soruları ve hipotezler
 
-**Ana soru (RQ1)**
-Türkiye 2023 depreminde, coğrafi olarak ayrılmış sabit bir test alanında, aynı bina etiket bütçesiyle belirsizlik ve çeşitlilik tabanlı bina seçimi, rastgele seçime göre yıkılmış bina recall'ını ve sınıf bazlı F1'i artırır mı?
+### Tek birincil hedef
+**RQ1:** Türkiye 2023 depreminde, coğrafi olarak ayrılmış sabit bir test alanında, aynı sorgu bütçesiyle belirsizlik ve çeşitlilik tabanlı bina seçimi, rastgele seçime göre bina düzeyinde yıkılmış recall'ı artırır mı?
 
-**İkincil sorular**
-- **RQ2 (kaynak afet türü, keşif amaçlı):** Türkiye'ye aktarımda ön eğitim havuzunun türü ne kadar etkili? Karşılaştırılan havuzlar yalnız deprem, deprem dışı (sel, kasırga, yangın, patlama vb.) ve tümü. Havuzlar eşit veri büyüklüğünde karşılaştırılır.
-  - Bu soru keşif amaçlıdır, çünkü yalnız deprem havuzu ince: Türkiye dışında yaklaşık 807 yıkılmış bina var, bunun 791'i Noto depreminde.
-- **RQ3 (optik yokluğu):** Uygun afet öncesi optik görüntü bulunmadığında yalnız SAR ile başarı ne kadar düşer? Eğitimde optiği rastgele düşürmek (modality dropout) bu kaybı azaltır mı?
+### İkincil ve keşif amaçlı sorular
+- **RQ2 (kaynak havuzu):** Ön eğitim havuzu yalnız depremlerden, deprem dışı afetlerden ya da hepsinden oluştuğunda Türkiye'ye aktarım nasıl değişir?
+  - Yalnız deprem havuzu ince: Türkiye dışında yaklaşık 807 yıkılmış bina var, bunun 791'i Noto depreminde.
+  - Bu yüzden sonuç genel bir "afet türü" bulgusu olarak değil, "bu havuzlarla gözlenen fark" olarak sunulur.
+- **RQ3 (optik yokluğu):** Uygun afet öncesi optik görüntü yokken yalnız SAR ile ne kadar başarı korunur? Eğitimde optiği rastgele kapatmak (modality dropout) bu kaybı azaltır mı?
 
-**Hipotezler**
-- **H1:** %5 bina bütçesinde belirsizlik veya çeşitlilik tabanlı seçim, yıkılmış bina recall'ında rastgele seçimden yüksek sonuç verir.
-- **H2:** Yalnız deprem kaynaklı havuz, eşit büyüklükteki deprem dışı havuza göre Türkiye'de daha yüksek yıkılmış bina recall'ı verir. Keşif amaçlıdır, güçlü bir iddia olarak sunulmaz.
-- **H3:** Modality dropout ile eğitilen model, optik yokken yalnız SAR ile eğitilmiş modele yakın ya da ondan iyi sonuç verir.
+### Hipotezler
+- **H1:** %5 sorgu bütçesinde belirsizlik veya çeşitlilik tabanlı seçim, yıkılmış recall'da rastgele seçimden yüksek sonuç verir.
+- **H2 (keşif):** Eşit büyüklükte yalnız deprem havuzu, deprem dışı havuza göre Türkiye'de daha yüksek yıkılmış recall verir.
+- **H3:** Modality dropout ile eğitilen model, optik yokken, her zaman optiksiz ince ayar yapılan modele yakın ya da ondan iyi sonuç verir.
 
-Hipotezlerin reddedilmesi de raporlanacak bir bulgudur.
-
----
-
-## 2. Sabit kararlar
-
-| Konu | Karar | Kaynak/gerekçe |
-|---|---|---|
-| Veri | BRIGHT (Chen vd., ESSD 2025): afet öncesi VHR optik + afet sonrası VHR SAR, 14 olay | Uzman etiketli, açık |
-| Hedef olay | Türkiye 2023 depremi; bina etiketleri 2026 instance sürümünden | Sayılar F1'de kendimiz sayılarak kesinleşecek |
-| Görev tanımı | Bina ayak izine koşullu hasar sınıflandırma: piksel tahmini, bina sınırları üzerinden bina düzeyine aktarılır | Hakemin "binayı nasıl buluyorsunuz?" sorusunu kapatır |
-| Sınıflar | hasarsız / hasarlı / yıkılmış | BRIGHT şeması |
-| Ana ölçüt | Bina düzeyinde yıkılmış recall | Kaçırılan yıkılmış bina en pahalı hata |
-| Yan ölçütler | Sınıf bazlı precision, recall, F1; macro-F1; karışıklık matrisi; piksel mIoU (BRIGHT ile kıyas); bütçe eğrisi altındaki alan (AULC) | Nadir sınıf için tek ölçüt yetmez |
-| Bölme | Türkiye içi coğrafi bloklar: aday havuzu / doğrulama / sabit test; aralarda tampon | Komşu bina sızıntısını önler |
-| Bütçe birimi | 1 bina = 1 etiket. Yüzdenin paydası yalnız aday havuzundaki bina sayısı | Piksel ve karo oranlarıyla karışmaz |
-| Başlangıç modeli | BRIGHT'ın Türkiye'yi hiç görmemiş hazır modeli (`ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth`, Zenodo 15349462) | Sıfır örnekli başlangıç çizgisi hazır |
-| Model ailesi | DamageFormer (ana), U-Net (kontrol) | BRIGHT'ta en güçlü saf PyTorch modeller arasında |
-| Hesaplama | Eğitim Kaggle ve Colab GPU'larında (T4/P100). Yerel bilgisayardaki GTX 1050 (3 GB) yalnız veri betikleri ve küçük kod testleri için | Süre F2'de ölçülecek |
-| Yayın | 1. bildiri SİU 2027 (son gün 1 Şubat 2027; P1–P2 sonuçları). 2. bildiri aktif öğrenme sonuçlarıyla UBMK/ASYU 2027 | Konferans ücreti 2209-A bütçesine yazılamaz |
-
-### F3'te kesinleşecek açık kararlar
-| Konu | Önerilen | Karar ölçütü |
-|---|---|---|
-| Bütçe adımları | %1 ortak başlangıç → %2, 3, 4, 5 (her turda +1 puan) → %7,5 → %10 → %15 → %20; toplam 8 sorgu turu | F2'deki GPU süresi |
-| Tohum sayısı | %5'e kadar 5 tohum; %10–20 için en az 3 | F2'deki GPU süresi |
-| Tur sonrası eğitim | Bir önceki turun ağırlıklarından devam (warm-start), her turda sabit adım sayısı. "Her turda sıfırdan" yalnız %5'te duyarlılık testi | Bütün kollarda eşit güncelleme sayısı |
-| Bina belirsizliği | Bina içindeki piksellerin ortalama entropisi (toplam değil) | Büyük binalara alan avantajı vermemek |
-| Çeşitlilik | Bina gömmelerinde (embedding) k-center | — |
-| Hibrit kol | Belirsizlik + çeşitlilik + etiketli kümede az olan sınıfa ağırlık. Planlı bir kol: soğuk başlangıç gözlenirse devreye girer | Tetik koşulu F3'te sayıyla tanımlanır (ör. başlangıç kümesinde tohum başına yıkılmış bina sayısı) |
-| Kesme sırası | GPU süresi yetmezse plan sondan kısaltılır: (1) %5'e kadarki eğri, bütün tohumlar (2) %10–20 noktaları (3) hibrit kol (4) "her turda sıfırdan" duyarlılık testi | F2'deki GPU süresi |
-| Bina düzeyine aktarım | Çoğunluk oyu, ortalama olasılık ve sınıf ağırlıklı oy, P1'de doğrulama setinde karşılaştırılıp biri dondurulur | — |
-| Kaynak havuzu eşitleme | En küçük havuzun bina sayısına alt örnekleme | — |
-| Blok büyüklüğü ve tampon | F1'deki konum dağılımına göre | Testte yeterli yıkılmış bina olması |
+**Sonuç dili:** Hipotezler "kabul" ya da "ret" edilmez. Etki büyüklüğü ve güven aralığıyla "desteklendi" ya da "desteklenmedi" denir (Bölüm 6). Desteklenmeyen bir hipotez de raporlanacak bir bulgudur.
 
 ---
 
-## 3. Değişmez kalite kuralları
+## 2. Asgari tamamlanabilir plan ve genişletmeler
 
-1. **Test blokları donduruldu sayılır.** Sorgu, eşik, checkpoint seçimi, erken durdurma ve kaynak seçimi test etiketlerini asla görmez.
-2. **Kollar arasında her şey eşit olmalı:** başlangıç bina kimlikleri, model, kayıp fonksiyonu, veri artırma, optimizer, tur başına güncelleme sayısı, doğrulama kuralı. Kollar yalnız seçim stratejisinde farklılaşır.
-3. **Doğrulama etiketleri de bütçeden sayılır.** Etiket bütçesine "bedava" doğrulama seti eklenmez.
-4. **Her koşu kayıt altında:** konfigürasyon dosyası, tohum, veri manifestinin hash'i, git commit'i ve sonuçlar `deneyler.csv` dosyasına yazılır.
-5. **Sayı birimleri karıştırılmaz.** Bina sayısı, bina pikseli ve karo sayısı ayrı raporlanır.
+### Asgari plan (mutlaka tamamlanacak)
+1. Başvuru fazları F0–F8.
+2. **P0 Altyapı ve P1 Başlangıç çizgileri:**
+   - alt sınır: sıfır örnekli model
+   - üst sınır: aday havuzunun tamamıyla ince ayar
+3. **P3 çekirdeği (RQ1):**
+   - 3 strateji: rastgele, entropi, k-center
+   - %1 başlangıç → %2, %3, %4, %5 (4 sorgu turu)
+   - 3 tohum
+   - analiz
+4. P5'in asgari hali: test bölgesinin statik web haritası.
+5. Bitirme raporu.
+
+### Genişletmeler (zaman ve GPU kaldıkça, bu sırayla)
+1. P3: tohum sayısını 5'e çıkarmak (%5'e kadarki eğri)
+2. P3: hibrit kol. Soğuk başlangıç tetiklenirse (Bölüm 4) bu madde 1. sıraya çıkar.
+3. P4: RQ3, aday havuzunun tamamıyla
+4. P3: %7,5, %10, %15, %20 bütçeleri
+5. P2: RQ2 (keşif)
+6. P3: %5'te "her turda sıfırdan eğitim" duyarlılık testi
+7. P4: RQ3, %5 bütçede
+8. İkinci bildiri
+
+F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çekirdeğidir. Genişletmeler, B planlarında kısaltılabilecek kısımlar olarak yazılır.
+
+---
+
+## 3. Sabit kararlar
+
+| Konu | Karar |
+|---|---|
+| Veri | BRIGHT (Chen vd., ESSD 2025): afet öncesi VHR optik + afet sonrası VHR SAR, 14 olay, uzman etiketli |
+| Hedef olay | Türkiye 2023 depremi, 2026 instance sürümü bina etiketleri. Sayılar F1'de kendimiz sayılarak kesinleşir |
+| Görev | Bina ayak izine koşullu hasar sınıflandırma. Piksel tahmini, bina sınırları içinde bina düzeyine aktarılır |
+| Sınıflar | hasarsız / hasarlı / yıkılmış (+ piksel düzeyinde arka plan) |
+| Birincil ölçüt | %5 sorgu bütçesinde, test bloklarında bina düzeyi yıkılmış recall |
+| Yan ölçütler | yıkılmış precision ve F1, sınıf bazlı F1, macro-F1, karışıklık matrisi, piksel mIoU (BRIGHT ile kıyas), AULC |
+| Bölme | Türkiye içi coğrafi bloklar: aday havuzu ve test. Aralarında tampon var. Türkiye'de ayrı doğrulama seti yok (Bölüm 4) |
+| Başlangıç modeli | `ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth` (Zenodo 15349462): BRIGHT'ın Türkiye'yi hiç görmemiş modeli |
+| Model ailesi | DamageFormer (ana), U-Net (kontrol) |
+| Eğitim rejimi | Her turda bir önceki turun ağırlıklarından devam (warm-start). Her turda eşit eğitim miktarı. Erken durdurma ve checkpoint seçimi yok; son ağırlıklar kullanılır |
+| Hesaplama | Eğitim Kaggle ve Colab'da (T4/P100). Yerel GTX 1050 (3 GB) yalnız veri betikleri ve küçük kod testleri için |
+| Yayın | Zorunlu çıktı bitirme raporu ve bir bildiri: SİU 2027 (son gün 1 Şubat) ya da UBMK/ASYU 2027. Konferans ücreti 2209-A bütçesine yazılamaz |
+
+### F1–F3'te kesinleşecek açık kararlar
+| Konu | Varsayılan | Ne zaman, neye göre |
+|---|---|---|
+| Sınıf kodları | Beklenti: 0 arka plan, 1 hasarsız, 2 hasarlı, 3 yıkılmış. Doğrulanmadan kullanılmaz | F1, dosyadan okunur. Dönüşüm tablosu protokolde sabitlenir |
+| Karo sınırında bölünen bina | Karo başına ayrı örnek mi, birleştirme mi? | F1, verideki sıklığa göre; sayımlarda tutarlı uygulanır |
+| Tur başına eğitim miktarı | Etiketli bina sayısına bağlı kural (ör. etiketli küme üzerinde sabit sayıda epoch eşdeğeri, üst sınırlı). Aynı bütçede bütün kollar aynı miktarı alır | F2 süre ölçümü ve F3 |
+| Arka plan pikselleri | Kayba dahil (Bölüm 5) | F3; P1'de "yok say" seçeneğiyle karşılaştırılır |
+| Bina düzeyine aktarım | Ortalama olasılık (Bölüm 5). Çoğunluk oyu ve sınıf ağırlıklı oyla karşılaştırılır | P1, yalnız Türkiye dışı olayların doğrulama verisinde |
+| k-center özellikleri | Karar katmanından önceki özellik haritası, ayak izi içinde ortalanır, L2 normalize edilir | F3; katman adı koda bakılarak sabitlenir |
+| Hibrit kol tetiği | Bölüm 4 | F3'te sayıyla |
+| Tohum sayısı | Asgari 3, genişletmede 5 | F2 süre ölçümü |
+
+---
+
+## 4. Etiket bütçesi ve maliyet tanımları
+
+| Terim | Tanım |
+|---|---|
+| **Aday havuzu (P)** | Aday havuzu bloklarındaki bütün bina örnekleri. Sayısı N_P |
+| **Sorgu bütçesi** | Aktif öğrenmenin eğitim için etiketini açtığı bina sayısı ÷ N_P. %1'lik başlangıç dahil. "%5" her zaman bu oran demektir |
+| **Test (T)** | Test bloklarındaki binalar. Hiçbir karara girmez; yalnız raporlama içindir |
+| **Doğrulama** | Türkiye'de ayrı doğrulama seti yok. Tasarım kararları (aktarım yöntemi, kayıp fonksiyonu, eğitim miktarı kuralı) Türkiye dışı olayların doğrulama verisinde verilir. Zenodo'da Noto için de sıfır örnekli model varsa, Noto aynı az etiket protokolüyle "vekil hedef" olarak denenebilir |
+| **Toplam etiketleme maliyeti** | Türkiye'de açılan etiketlerin toplamı, yani sorgu bütçesinin kendisi. Gizli bir doğrulama maliyeti yoktur. Bu, yeni bir afette gerçekçi olan durumdur |
+
+**Örnek hesap (yer tutucu):** N_P = 90.000 ise %1 = 900 bina, %5 = 4.500 bina. Gerçek sayılar F1'den sonra yazılır.
+
+**Soğuk başlangıç göstergesi:** Her tohum için %1'lik başlangıç kümesindeki yıkılmış bina sayısı raporlanır. Yıkılmış oranı %1,6 ise 900 binada yaklaşık 14 yıkılmış bina beklenir. Hibrit kol iki durumdan birinde tetiklenir; eşikler F3'te sayıyla yazılır:
+- Bir tohumda başlangıç kümesindeki yıkılmış sayısı bir eşiğin altında kalırsa
+- Entropi kolu ilk iki turda rastgeleden daha az yıkılmış bina seçerse
+
+---
+
+## 5. Bina etiketinden piksel kaybına
+
+### Eğitim maskesi (her tur yeniden üretilir)
+| Piksel nerede? | Kayıptaki etiketi |
+|---|---|
+| Etiketi açılmış bir binanın ayak izi içinde | O binanın hasar sınıfı |
+| Etiketi açılmamış bir binanın ayak izi içinde | Yok sayılır (`ignore_index = 255`) |
+| Hiçbir bina ayak izinin içinde değil | Arka plan |
+
+**Gerekçe:** Görev ayak izine koşullu. Afet öncesi bina ayak izleri gerçek bir afette de bilinir (açık bina envanterleri), bu yüzden "burada bina yok" bilgisi etiket bütçesine sayılmaz. Ayak izi çakışmaları ve çok küçük binalar için kural F1'de yazılır.
+
+### Bina düzeyi tahmin
+1. Ayak izi içindeki her pikselde hasarsız, hasarlı ve yıkılmış olasılıkları alınır. Arka plan olasılığı dışarıda bırakılır ve üçü yeniden normalize edilir.
+2. Bu olasılıklar binanın bütün piksellerinde ortalanır. En büyük olan, binanın sınıfı olur.
+3. Varsayılan budur. P1'de çoğunluk oyu ve sınıf ağırlıklı oyla karşılaştırılır; seçilen yöntem sonra değişmez.
+
+### Seçim puanları
+- **Entropi:** Aynı normalize olasılıklardan piksel entropilerinin bina içindeki ortalaması. Toplam kullanılmaz; yoksa büyük binalar sırf çok piksel içerdiği için avantajlı olur.
+- **k-center:** Bölüm 3'te tanımlanan bina özellik vektörleri üzerinde açgözlü (greedy) k-center.
+
+---
+
+## 6. İstatistik ve yeterlilik ölçütleri
+
+### Karşılaştırma
+- **Birincil karşılaştırma:** Δ = (strateji − rastgele), %5 bütçede yıkılmış recall.
+- **Eşleştirme:** Her tohumda kollar aynı başlangıç binalarını ve aynı model tohumunu kullanır.
+
+### Belirsizlik iki ayrı kaynaktan raporlanır
+1. **Tohum değişkenliği:** Her tohumdaki Δ; ortalama, standart sapma, en küçük ve en büyük değer. Asgari planda 3 tohum var. Bu, farkın yönünü ve büyüklüğünü kestirmek için bir başlangıçtır; kesinlik iddiası bunun üzerine kurulmaz.
+2. **Test örneklemesi:** Bağımsız birim test bloklarıdır. Bloklar yerine koyarak 10.000 kez yeniden örneklenir (blok bootstrap). Her örneklemde tohum ortalamalı Δ hesaplanır ve %95 güven aralığı çıkarılır.
+
+### Karar kuralı ve raporlama
+- İki strateji rastgeleyle karşılaştırıldığı için Holm düzeltmesi uygulanır.
+- **Karar kuralı:** Düzeltilmiş %95 güven aralığının alt sınırı sıfırın üstündeyse H1 "desteklendi" denir. Aralık sıfırı içeriyorsa "desteklenmedi" denir. Her iki durumda da etki büyüklüğü (yüzde puan) verilir.
+- **Ek raporlar:** AULC (%1–%5), karışıklık matrisleri, her tohumun eğrisi.
+
+### Yeterlilik ölçütleri
+F1'de kontrol edilir; sağlanmazsa bölme yeniden tasarlanır. Hedefler:
+- **Testte en az 300 yıkılmış bina.** Recall %50 civarındaysa binom güven aralığının yarı genişliği yaklaşık ±6 puan olur.
+- **En az 15 bağımsız test bloğu,** böylece blok bootstrap anlamlı olur.
+- **En az 2 şehir.**
+
+Veri bu hedeflere izin vermiyorsa ulaşılan değerler ve doğurduğu sınırlılık açıkça yazılır.
+
+---
+
+## 7. RQ2 ve RQ3 koşul tasarımı
+
+### RQ2: kaynak havuzları (keşif)
+- **Havuzlar:**
+  - Deprem (Türkiye hariç): Haiti 2021, Fas 2023, Noto 2024
+  - Deprem dışı: diğer olaylar
+  - Tümü
+- **Eşitleme:** Havuzlar bina sayısında eşitlenir (en küçük havuza alt örnekleme). Eşitlenemeyen farklar raporlanır.
+- **Havuz özellikleri tablosu:** olay sayısı, karo sayısı, sınıf başına bina, sensörler ve çözünürlük.
+- **Maliyet uyarısı:** Her havuz için önceden eğitilmiş omurgadan tam eğitim gerekir. Bu, en pahalı ikincil deneydir. 3 havuz × 3 tohum = 9 tam eğitim; "tümü, tam boyut" referansı hazır modelle karşılanır.
+- **Test:** Türkiye'de sıfır örnekli ve %5 rastgele etiketle.
+
+### RQ3: optik yokluğu
+| Koşul | Eğitimdeki girdi | Testteki girdi | Başlangıç ağırlığı |
+|---|---|---|---|
+| K1 Füzyon | optik + SAR | optik + SAR | sıfır örnekli BRIGHT modeli |
+| K2 Optiksiz ince ayar | SAR; optik girdi her zaman sıfır | SAR; optik sıfır | sıfır örnekli BRIGHT modeli |
+| K3 Modality dropout | optik + SAR; optik p olasılıkla sıfırlanır (p F3'te) | SAR; optik sıfır | sıfır örnekli BRIGHT modeli |
+| K4 Testte optik sıfırlama | K1 modeli (yeniden eğitim yok) | SAR; optik sıfır | K1 |
+
+- Bütün koşullar aynı başlangıç ağırlığından ve aynı veriyle eğitilir. K2 ile K3 yalnız optiğin sıfırlanma olasılığında ayrışır (1 ve p).
+- "Sıfır" = normalize edilmiş uzayda sıfır tensör.
+
+---
+
+## 8. Değişmez kalite kuralları
+
+1. **Test blokları dondurulmuştur.** Sorgu, eşik, kayıp, eğitim miktarı ve kaynak seçimi test etiketlerini asla görmez.
+2. **Kollar yalnız seçim stratejisinde ayrışır.** Başlangıç binaları, model, kayıp fonksiyonu, veri artırma, optimizer, eğitim miktarı ve son ağırlık kuralı aynıdır.
+3. **Türkiye'de açılan her etiket bütçeden sayılır.** Türkiye'de gizli doğrulama seti yoktur.
+4. **Her koşu kayıt altında:** konfigürasyon, tohum, manifest hash'i ve git commit'iyle `deneyler.csv` dosyasına yazılır.
+5. **Birimler karıştırılmaz.** Bina sayısı, bina pikseli ve karo sayısı ayrı raporlanır.
 6. **"İlk kez" denmez.** Katkı, en yakın çalışmalarla farkı belirtilerek dar ve kanıtlanabilir biçimde yazılır.
-7. **Ham veri repoya girmez.** Görüntüler ve etiketler `data/` altında durur, git dışıdır. Lisans: optik ve etiketler CC BY-NC 4.0, SAR CC BY 4.0.
+7. **Ham veri repoya girmez.** Lisans: optik ve etiketler CC BY-NC 4.0, SAR CC BY 4.0.
 
 ---
 
-## 4. Bölüm A: 2209-A başvurusu (27 Ekim – 23 Kasım 2026)
+## 9. Bölüm A: 2209-A başvurusu (27 Ekim – 23 Kasım 2026)
 
-Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Her fazın çıktısını yürütücü onaylar.
+Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Çıktıları yürütücü onaylar.
 
 ### F0 · Hazırlık (27–29 Ekim)
-- ARBİS kaydı (yürütücü)
-- Kaggle hesabının telefonla doğrulanması (GPU için)
+- ARBİS kaydı
+- Kaggle telefon doğrulaması ve haftalık GPU kotasının not edilmesi
 - Danışmana 11 Kasım 17:30 onay tarihinin bildirilmesi
+- TYBS form alanlarının ekran görüntüleri
 - Repo ve yol haritası
 
-**Bitti:** ARBİS tamam, Kaggle'da GPU açılıyor, repo hazır.
+**Bitti:** ARBİS tamam, Kaggle'da GPU açılıyor, form alanları elimizde.
 
 ### F1 · Veri pilotu (29–31 Ekim)
-1. Türkiye bina etiketlerini (instance sürümü) ve karoların konum bilgisini indir.
-2. Karo ve bina bazında sınıf sayımlarını çıkar. Ayrıca kaynak olayların sınıf sayımlarını çıkar (RQ2 havuzları için).
-3. Karoları konuma göre bölgelere ayır. Coğrafi blokları ve tamponu tanımla. Blokları yıkılmış oranına göre tabakalı dağıtarak aday havuzu, doğrulama ve test bölmelerini oluştur. Testte birden fazla şehir olsun.
-4. Her bölmede sınıf bazında bina sayısını raporla.
+1. Türkiye bina etiketlerini (instance sürümü), hedef maskeleri ve karoların konum bilgisini indir. Zenodo'daki hazır model dosyalarını listele (Noto için sıfır örnekli model var mı?).
+2. Sınıf kodlarını ve etiket biçimini dosyadan oku. Dönüşüm tablosunu yaz.
+3. Bina birimini netleştir: karo sınırında bölünen binalar, çakışan ayak izleri, çok küçük binalar.
+4. Karo ve bina bazında sınıf sayımlarını çıkar; kaynak olaylar için de (RQ2 havuz tablosu).
+5. Coğrafi blokları ve tamponu kur. Blokları yıkılmış oranına göre tabakalı dağıtarak aday havuzu ve test bölmelerini oluştur. Testte birden fazla şehir olsun.
+6. Yeterlilik ölçütlerini (Bölüm 6) kontrol et.
 
-**Çıktılar:** `scripts/` altında sayım betiği, `docs/veri_ozeti.md`, blok haritası (PNG), `splits/split_manifest.csv`.
+**Çıktılar:**
+- `scripts/` altında sayım ve blok betikleri
+- `docs/veri_ozeti.md`
+- blok haritası (PNG)
+- `splits/split_manifest.csv` ve hash'i
 
 **Bitti:**
 - Sayılar betikle yeniden üretilebiliyor.
-- Testte güven aralığı için yeterli yıkılmış bina var (hedef: birkaç yüz).
-- Yalnız deprem kaynak havuzunun yıkılmış bina sayısı raporlandı. Ön bilgi: Haiti 9, Fas 7, Noto 791; ince bir havuz.
+- 1.001 karo / 119.714 bina iddiası doğrulandı ya da düzeltildi.
+- Sınıf kodları sabitlendi.
+- Yeterlilik ölçütleri sağlandı, sağlanamadıysa nedeni yazıldı.
 
 ### F2 · Hesaplama pilotu (31 Ekim – 2 Kasım)
-1. Kaggle notebook'u: BRIGHT kodu, Türkiye görüntüleri, hazır sıfır örnekli model.
+1. Kaggle notebook'u: BRIGHT kodu, Türkiye görüntüleri, hazır sıfır örnekli model. Veriler bir kez özel Kaggle veri setine kaydedilir.
 2. Hazır modeli BRIGHT'ın kendi Türkiye testinde çalıştırıp makaleyle karşılaştır (DamageFormer sıfır örnekli mIoU 37,20). Ardından bizim test bloklarımızda bina düzeyinde ölç.
-3. Kısa bir ince ayar koşusu (200–500 iterasyon): iterasyon süresi ve en yüksek bellek kullanımı. Kırpma boyutu, batch ve karma hassasiyet ayarları sabitlenir.
-4. Tam deney matrisi için GPU saati tahmini.
+3. Ölç:
+   - kısa ince ayarda iterasyon süresi ve en yüksek bellek
+   - aday havuzunun tamamında bir tahmin geçişinin süresi
+   - checkpoint kaydetme süresi
 
-**Bitti:**
-- Yeniden üretim sonucu makaleyle tutarlı. Fark varsa nedeni yazıldı.
-- Tahmin, Kaggle kotasına 1,5 kat payla sığıyor. Sığmıyorsa matris küçültüldü.
+**Çıktılar:**
+- `notebooks/kaggle_pilot.ipynb`
+- pilot sonuç tablosu
+- ölçülen süreler
+- `requirements.txt`
 
-**B planı:** Hazır model yüklenemezse kısa bir U-Net başlangıç çizgisi eğitilir.
+**Bitti:** Yeniden üretim makaleyle tutarlı; fark varsa nedeni yazılı. Süreler F3'teki koşu matrisine girecek biçimde ölçüldü.
+
+**B planı:** Hazır model yüklenemezse kısa bir U-Net başlangıç çizgisi.
 
 ### F3 · Deney protokolü (2–3 Kasım)
-Bölüm 2'deki açık kararlar kesinleşir ve `docs/DENEY_PROTOKOLU.md` yazılır:
-- değişkenler
-- koşu matrisi
-- istatistik: test bloklarında blok bootstrap güven aralığı, tohumlar arası eşleştirilmiş fark, stratejiler arasında Holm düzeltmesi
-- GPU bütçesi
+`docs/DENEY_PROTOKOLU.md` yazılır:
+- Bölüm 3'teki açık kararların hepsi sayıyla kesinleşir: tur başına eğitim miktarı kuralı, hibrit tetik eşikleri, k-center katmanı, dropout olasılığı p.
+- **Tam koşu matrisi, tek tablo:** her deney, kol, tohum ve tur. Her biri için eğitim adımı, havuz tahmin geçişi ve checkpoint yükü. RQ2'nin tam eğitimleri ve RQ3 koşulları da dahil.
+- **GPU saati tahmini:** asgari plan ve her genişletme için ayrı ayrı, %30 ek payla.
 
-**Bitti:** Her araştırma sorusu bir deneye ve bir ölçüte bağlı. Koşu matrisi bütçeye sığıyor.
+**Bitti:** Her araştırma sorusu bir deneye, bir ölçüte ve bir karar kuralına bağlı. Asgari plan kotaya rahatça sığıyor; genişletmelerin maliyeti biliniyor.
 
 ### F4 · Proje yönetimi (3–4 Kasım)
-- **İş paketleri:** 1.–12. aylar, her iş paketinin başarı ölçütü ve katkı yüzdesi; yüzdelerin toplamı 100. Literatür, rapor, paylaşım ve malzeme alımı ayrı iş paketi değil.
-- **Risk ve B planı tablosu.**
+- **İş paketleri:** 1.–12. aylar. Asgari plan çekirdeği oluşturur. Her iş paketinin başarı ölçütü ve katkı yüzdesi var; toplam 100. Literatür, rapor, paylaşım ve malzeme alımı ayrı iş paketi değil.
+- **Risk ve B planı tablosu:** Genişletmeler kısaltılabilir kısımlar olarak yazılır.
 - **Bütçe:** en fazla 12.000 TL, her kalemin gerekçesi. Konferans, yayın, konaklama ve yemek giderleri yazılamaz.
-- **Yaygın etki:** bilimsel, ekonomik/sosyal ve yeni proje kategorileri.
-- **Araştırma olanakları:** kişisel bilgisayar ve bulut GPU.
-
-**Bitti:** Her başarı ölçütü sayısal ve iş paketi tablosuyla tutarlı.
+- **Yaygın etki:** üç kategori (bilimsel, ekonomik/sosyal, yeni proje).
+- **Araştırma olanakları:** kişisel bilgisayar, bulut GPU, açık veri ve kod.
 
 ### F5 · Form metinleri (4–7 Kasım)
-**Sıra:** 1.1 Önem ve bilimsel nitelik → 1.2 Amaç ve hedefler → 2 Yöntem → 3.1 Çalışma takvimi → 3.2 Risk → 3.3 Araştırma olanakları → 4 Yaygın etki → bütçe gerekçesi → kaynakça → özet (25–450 kelime) → beyan satırı.
+**Sıra:** 1.1 → 1.2 → 2 → 3.1 → 3.2 → 3.3 → 4 → bütçe gerekçesi → kaynakça → özet → beyan satırı.
 
-Her bölüm ayrı yazılır ve onaylanmadan sonrakine geçilmez.
-
-**Bitti (her bölüm için):**
-- En az 350 karakter.
-- Rakamlar F1–F4 ile birebir aynı.
-- Her kaynağın DOI'si doğrulanmış.
-- Marka ve ürün adları öne çıkarılmamış.
-- Sonuç vaadi yok.
+Her bölüm ayrı yazılır ve onaylanır. **Bitti (her bölüm için):**
+- en az 350 karakter
+- rakamlar F1–F4 ile birebir aynı
+- her kaynağın DOI'si doğrulanmış
+- marka adları öne çıkarılmamış
+- sonuç vaadi yok
 
 ### F6 · Kalite kontrolü (8 Kasım)
-- **Tutarlılık matrisi:** araştırma sorusu ↔ hedef ↔ yöntem ↔ iş paketi ↔ başarı ölçütü ↔ risk ↔ yaygın etki.
-- **Biçim kontrolü:** karakter sayımı, DOI ve linkler.
-- **Puan kontrolü:** 35/25/20/20 kriterlerine göre zayıf yerlerin düzeltilmesi.
-- **Danışman okuması.**
+- Tutarlılık matrisi: araştırma sorusu ↔ hedef ↔ yöntem ↔ iş paketi ↔ başarı ölçütü ↔ risk ↔ yaygın etki
+- Karakter sayımı, DOI ve link kontrolü
+- 35/25/20/20 kriterlerine göre hakem gözüyle okuma
+- Danışman okuması
 
 ### F7 · TYBS (9–10 Kasım)
-- Metin TYBS'ye girilir. Görseller jpg/png olarak yüklenir.
-- "Önizle" PDF'i kontrol edilir.
-- Gönderim en geç 10 Kasım. Danışman 11 Kasım 17:30'a kadar onaylar.
+Giriş, önizleme PDF'inin kontrolü, gönderim en geç 10 Kasım. Danışman onayı 11 Kasım 17:30'a kadar.
 
 ### F8 · Kurum e-imzası (16–23 Kasım)
 Takip edilir.
 
 ---
 
-## 5. Bölüm B: Proje yürütme (Kasım 2026 – 2027)
+## 10. Bölüm B: Proje yürütme (Kasım 2026 – 2027)
 
-2209-A proje süresi sonuçların ilanından itibaren 12 aydır; ilan muhtemelen Mayıs 2027'de. Bitirme kapsamındaki çalışma Kasım 2026'da başlar. Aşağıdaki fazlar iş paketlerine karşılık gelir.
+2209-A proje süresi sonuçların ilanından itibaren 12 aydır; ilan muhtemelen Mayıs 2027'de. Bitirme kapsamındaki çalışma Kasım 2026'da başlar. İlandan önce yapılan işler başvuruda ön çalışma olarak anlatılır.
 
 ### P0 · Altyapı (Kasım – Aralık 2026) → İP1
-- Veri indirme ve manifest betikleri. Türkiye ve kaynak olaylar için veri yükleyici.
-- Bina düzeyi ölçüt modülü (recall, F1, karışıklık matrisi, AULC, blok bootstrap). Küçük bir oyuncak örnekte elle doğrulanır.
-- Konfigürasyon sistemi (YAML), tohum yönetimi, `deneyler.csv` günlüğü.
+- Veri yükleyici, manifest ve eğitim maskesi üretimi (Bölüm 5)
+- Ölçüm modülü: bina düzeyi recall, precision, F1, karışıklık matrisi, mIoU, AULC. Elle hesaplanmış oyuncak örnekte doğrulanır.
+- İstatistik modülü: blok bootstrap ve Holm
+- YAML konfigürasyon, tohum yönetimi, `deneyler.csv`
 
-**Bitti:** Uçtan uca bir koşu (eğitim → tahmin → bina ölçütü) tek komutla çalışıyor. Ölçüt modülü oyuncak örnekte doğru.
+**Bitti:** Eğitim → tahmin → bina ölçümü → kayıt zinciri tek komutla çalışıyor. Ölçüm modülü oyuncak örnekte doğru.
 
 ### P1 · Başlangıç çizgileri (Aralık 2026) → İP1
-- Hazır sıfır örnekli modelin bizim bölmemizdeki sonuçları.
-- Aday havuzunun tamamıyla ince ayar: tam etiket üst sınırı.
-- Bina düzeyine aktarım yöntemlerinin karşılaştırılması (çoğunluk oyu / ortalama olasılık / sınıf ağırlıklı oy). Seçim doğrulama setinde yapılır, sonra dondurulur.
+- Alt sınır: sıfır örnekli model, bizim test bloklarımızda
+- Üst sınır: aday havuzunun tamamıyla ince ayar
+- Bina düzeyine aktarım yöntemi ve arka plan maskesi kararı: Türkiye dışı olayların doğrulama verisinde verilir ve dondurulur
 
-**Bitti:** Alt sınır (sıfır örnekli) ve üst sınır (tam etiket) belli. Aktarım yöntemi donduruldu.
+**Bitti:** Alt ve üst sınır belli. Aktarım yöntemi donduruldu.
 
-### P2 · Kaynak afet türü (Aralık 2026 – Ocak 2027) → İP2
-- Üç havuz eşit bina sayısında: yalnız deprem / deprem dışı / tümü. Ayrıca "tümü, tam boyut" referans kolu.
-- Her havuz için Türkiye'de sıfır örnekli test ve %5 rastgele etiketle ince ayar. 3 tohum.
-
-**Bitti:** Havuz farkları güven aralıklarıyla raporlandı. Sonuçlar SİU 2027 bildirisine yetişti (1 Şubat).
-
-**Risk:** Yalnız deprem havuzu ince. Sınırlılık açıkça yazılır.
+### P2 · Kaynak havuzları, keşif (genişletme 5) → İP2
+Bölüm 7'deki tasarım. **Bitti:** Havuz farkları ve havuz özellikleri tablosu raporlandı.
 
 ### P3 · Aktif öğrenme, ana deney (Ocak – Nisan 2027) → İP3
-- Kollar: rastgele (coğrafi tabakalı), ortalama entropi, k-center. Hibrit kol, soğuk başlangıç gözlenirse devreye girer (tetik F3'te).
-- %1 ortak başlangıçtan bütçe adımlarıyla %20'ye kadar. Warm-start, sabit adım sayısı. Tohum sayısı F3 kararına göre.
-- %5'te "her turda sıfırdan" duyarlılık testi.
-- Analiz: öğrenme eğrileri, AULC, %5 noktasında eşleştirilmiş farklar, güven aralıkları, Holm düzeltmesi.
+1. Bir tohumla bütün döngüyü uçtan uca çalıştır, hataları ayıkla.
+2. Asgari planı tamamla: 3 strateji × 3 tohum, %1 → %5.
+3. Genişletmeleri Bölüm 2'deki sırayla ekle.
+4. Analiz: Bölüm 6.
 
-**Bitti:** Bütün kollar aynı koşullarda tamamlandı. H1 kabul ya da ret edildi ve istatistiksel olarak raporlandı.
+Oturum düşmesine karşı her turun checkpoint'i ve sonucu hemen kaydedilir; döngü kaldığı yerden devam edebilir.
 
-### P4 · Optik yokluğu (Nisan – Mayıs 2027) → İP4
-Dört koşul, tam havuzda ve %5 bütçede:
-- optik + SAR
-- yalnız SAR ile eğitim
-- modality dropout ile eğitim + yalnız SAR ile test
-- füzyon modelinde testte optiği sıfırlama
+**Bitti:** Asgari plan aynı koşullarda tamamlandı. H1, Bölüm 6'daki karar kuralıyla raporlandı.
 
-**Bitti:** H3 raporlandı. Koşullar birbirine karıştırılmadan ayrı tablolarda.
+### P4 · Optik yokluğu (genişletme 3 ve 7) → İP4
+Bölüm 7'deki dört koşul. **Bitti:** Her koşul ayrı satırda; eğitim girdisi, test girdisi ve başlangıç ağırlığıyla raporlandı.
 
 ### P5 · Hasar haritası prototipi (Mayıs – Haziran 2027) → İP5
-- Test bloklarında tahmin ve gerçek etiket karşılaştırmasını gösteren statik web harita (MapLibre).
-- Lisans atfı, ticari olmayan kullanım. Bütün veri seti yeniden yayımlanmaz.
-
-**Bitti:** Harita yayında, açıklama ve atıflar tam.
+- Test bloklarındaki binalar GeoJSON olarak dışa aktarılır: gerçek sınıf, tahmin, belirsizlik.
+- MapLibre ile tek sayfalık harita, Vercel'de yayın. Yalnız test bölgesi gösterilir; lisans atıfları eksiksiz.
 
 ### P6 · Yazım (sürekli; yoğun dönem Haziran 2027)
-- Bitirme raporu.
-- Aktif öğrenme bildirisi (UBMK/ASYU 2027).
-- 2209-A sonuç raporu (proje süresi içinde).
-- Kod ve dokümantasyonun açık hale getirilmesi.
+- Bitirme raporu, bildiri, 2209-A sonuç raporu
+- Repo herkese açılmadan önce: README ve tekrar çalıştırma talimatı
 
 ---
 
-## 6. Riskler ve B planları
+## 11. Riskler ve B planları
 
 | Risk | Olasılık | B planı |
 |---|---|---|
-| Aktif öğrenme rastgeleyi geçemez | Orta | Eşit koşullu karşılaştırma yine de raporlanır. Literatürdeki karışık bulgularla tartışılır; olumsuz sonuç da katkıdır |
-| GPU süresi yetmez | Orta | Tohum veya bütçe adımı azaltılır, kırpma/batch küçültülür. Öncelik %5 noktası |
-| Testte yıkılmış bina az | Düşük–orta | Blok tasarımı F1'de buna göre yapılır; gerekirse test alanı büyütülür |
-| Yalnız deprem havuzu çok ince | Yüksek | RQ2 keşif amaçlı yazılır. Eşit boyut kıyası küçük ölçekte yapılır, sınırlılık açıkça belirtilir |
-| Soğuk başlangıç (başlangıç kümesinde çok az yıkılmış bina) | Orta | Hibrit kol devreye girer. Başlangıçtaki yıkılmış bina sayısı her tohum için raporlanır |
+| Aktif öğrenme rastgeleyi geçemez | Orta | Eşit koşullu karşılaştırma yine raporlanır; olumsuz sonuç da katkıdır |
+| İş yükü tahmini düşük kalır | Orta | F3'teki tam koşu matrisi ve %30 pay. Genişletmeler sondan kesilir; asgari plan korunur |
+| GPU süresi yetmez | Orta | Kırpma ve batch küçültülür, Colab yedeği, genişletmeler kesilir |
+| Testte yıkılmış bina veya bağımsız blok az | Düşük–orta | Bölme F1'de yeniden tasarlanır; olmuyorsa sınırlılık yazılır |
+| Yalnız deprem havuzu çok ince | Yüksek | RQ2 keşif amaçlı; havuz özellikleri tablosu ve açık sınırlılık |
+| Soğuk başlangıç | Orta | Hibrit kol tetiklenir; başlangıçtaki yıkılmış sayısı her tohum için raporlanır |
 | Hazır model yüklenmez veya tutarsız | Düşük | Kısa U-Net başlangıç çizgisi |
 | Coğrafi sızıntı | Düşük | Tampon bölge ve manifest kontrolü |
-| Lisans kısıtı (NC) | Düşük | Ticari olmayan kullanım, atıf, veri yeniden dağıtılmaz |
+| Lisans kısıtı | Düşük | Ticari olmayan kullanım, atıf, veri yeniden dağıtılmaz |
 
 ---
 
-## 7. Yeniden üretilebilirlik standardı
+## 12. Yeniden üretilebilirlik standardı
 
 - **Kod:** Her deney bir git commit'ine bağlı.
-- **Konfigürasyon:** Tek YAML dosyası. Komut satırından gizli parametre geçilmez.
-- **Veri:** `split_manifest.csv` ve hash'i. BRIGHT sürüm numarası.
+- **Konfigürasyon:** Tek YAML dosyası.
+- **Veri:** `split_manifest.csv`, hash'i ve BRIGHT sürüm numarası.
 - **Rastgelelik:** Model başlangıcı, minibatch sırası ve sorgu için ayrı tohumlar.
-- **Günlük:** `deneyler.csv` (tarih, commit, konfigürasyon, tohum, bütçe, ölçütler).
-- **Kararlar:** `docs/kararlar/NNN-baslik.md` (kısa: bağlam, karar, gerekçe).
+- **Günlük:** `deneyler.csv`.
+- **Kararlar:** `docs/kararlar/NNN-baslik.md`.

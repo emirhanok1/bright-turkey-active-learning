@@ -19,3 +19,11 @@
   - GPU yetmezse kesme sırası
   - yıkılmış oranına göre tabakalı test blokları
   - hibrit kolun tetiği
+- **29 Eki 2026:** Plan dış gözden geçirmeye göre yeniden yazıldı (karar 002):
+  - RQ1 tek birincil hedef
+  - asgari plan ve sıralı genişletmeler
+  - Türkiye'de doğrulama seti yok
+  - eğitim maskesi kuralı
+  - istatistik ve yeterlilik ölçütleri
+  - RQ2/RQ3 koşul tabloları
+  - tam koşu matrisi şartı
