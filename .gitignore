@@ -1,0 +1,22 @@
+# Veri, model ve çıktılar
+data/
+checkpoints/
+outputs/
+*.pth
+*.pt
+*.ckpt
+*.tif
+*.tiff
+*.zip
+
+# Ortam ve gizli bilgiler
+.env
+.env.*
+kaggle.json
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/

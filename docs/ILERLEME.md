@@ -1,0 +1,16 @@
+# İlerleme
+
+| Faz | Durum | Tarih | Not |
+|---|---|---|---|
+| F0 Hazırlık | Devam ediyor | 27–29 Eki | Repo ve yol haritası hazır. Kalan: ARBİS, Kaggle telefon doğrulaması, danışmana tarih bildirimi |
+| F1 Veri pilotu | Bekliyor | 29–31 Eki | |
+| F2 Hesaplama pilotu | Bekliyor | 31 Eki – 2 Kas | |
+| F3 Deney protokolü | Bekliyor | 2–3 Kas | |
+| F4 Proje yönetimi | Bekliyor | 3–4 Kas | |
+| F5 Form metinleri | Bekliyor | 4–7 Kas | |
+| F6 Kalite kontrolü | Bekliyor | 8 Kas | |
+| F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 |
+| F8 E-imza | Bekliyor | 16–23 Kas | |
+
+## Günlük
+- **29 Eki 2026:** Repo açıldı. Yol haritası ve kapsam kararı (001) yazıldı.
