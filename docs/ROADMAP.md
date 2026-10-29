@@ -14,12 +14,13 @@ Bu belge projenin tek plan kaynağıdır. Fazların durumu `ILERLEME.md` dosyas�
 Türkiye 2023 depreminde, coğrafi olarak ayrılmış sabit bir test alanında, aynı bina etiket bütçesiyle belirsizlik ve çeşitlilik tabanlı bina seçimi, rastgele seçime göre yıkılmış bina recall'ını ve sınıf bazlı F1'i artırır mı?
 
 **İkincil sorular**
-- **RQ2 (kaynak afet türü):** Türkiye'ye aktarımda ön eğitim havuzunun türü ne kadar etkili? Karşılaştırılan havuzlar yalnız deprem, deprem dışı (sel, kasırga, yangın, patlama vb.) ve tümü. Havuzlar eşit veri büyüklüğünde karşılaştırılır.
+- **RQ2 (kaynak afet türü, keşif amaçlı):** Türkiye'ye aktarımda ön eğitim havuzunun türü ne kadar etkili? Karşılaştırılan havuzlar yalnız deprem, deprem dışı (sel, kasırga, yangın, patlama vb.) ve tümü. Havuzlar eşit veri büyüklüğünde karşılaştırılır.
+  - Bu soru keşif amaçlıdır, çünkü yalnız deprem havuzu ince: Türkiye dışında yaklaşık 807 yıkılmış bina var, bunun 791'i Noto depreminde.
 - **RQ3 (optik yokluğu):** Uygun afet öncesi optik görüntü bulunmadığında yalnız SAR ile başarı ne kadar düşer? Eğitimde optiği rastgele düşürmek (modality dropout) bu kaybı azaltır mı?
 
 **Hipotezler**
 - **H1:** %5 bina bütçesinde belirsizlik veya çeşitlilik tabanlı seçim, yıkılmış bina recall'ında rastgele seçimden yüksek sonuç verir.
-- **H2:** Yalnız deprem kaynaklı havuz, eşit büyüklükteki deprem dışı havuza göre Türkiye'de daha yüksek yıkılmış bina recall'ı verir.
+- **H2:** Yalnız deprem kaynaklı havuz, eşit büyüklükteki deprem dışı havuza göre Türkiye'de daha yüksek yıkılmış bina recall'ı verir. Keşif amaçlıdır, güçlü bir iddia olarak sunulmaz.
 - **H3:** Modality dropout ile eğitilen model, optik yokken yalnız SAR ile eğitilmiş modele yakın ya da ondan iyi sonuç verir.
 
 Hipotezlerin reddedilmesi de raporlanacak bir bulgudur.
@@ -40,7 +41,7 @@ Hipotezlerin reddedilmesi de raporlanacak bir bulgudur.
 | Bütçe birimi | 1 bina = 1 etiket. Yüzdenin paydası yalnız aday havuzundaki bina sayısı | Piksel ve karo oranlarıyla karışmaz |
 | Başlangıç modeli | BRIGHT'ın Türkiye'yi hiç görmemiş hazır modeli (`ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth`, Zenodo 15349462) | Sıfır örnekli başlangıç çizgisi hazır |
 | Model ailesi | DamageFormer (ana), U-Net (kontrol) | BRIGHT'ta en güçlü saf PyTorch modeller arasında |
-| Hesaplama | Kaggle ve Colab GPU (T4/P100) | Süre F2'de ölçülecek |
+| Hesaplama | Eğitim Kaggle ve Colab GPU'larında (T4/P100). Yerel bilgisayardaki GTX 1050 (3 GB) yalnız veri betikleri ve küçük kod testleri için | Süre F2'de ölçülecek |
 | Yayın | 1. bildiri SİU 2027 (son gün 1 Şubat 2027; P1–P2 sonuçları). 2. bildiri aktif öğrenme sonuçlarıyla UBMK/ASYU 2027 | Konferans ücreti 2209-A bütçesine yazılamaz |
 
 ### F3'te kesinleşecek açık kararlar
@@ -51,6 +52,8 @@ Hipotezlerin reddedilmesi de raporlanacak bir bulgudur.
 | Tur sonrası eğitim | Bir önceki turun ağırlıklarından devam (warm-start), her turda sabit adım sayısı. "Her turda sıfırdan" yalnız %5'te duyarlılık testi | Bütün kollarda eşit güncelleme sayısı |
 | Bina belirsizliği | Bina içindeki piksellerin ortalama entropisi (toplam değil) | Büyük binalara alan avantajı vermemek |
 | Çeşitlilik | Bina gömmelerinde (embedding) k-center | — |
+| Hibrit kol | Belirsizlik + çeşitlilik + etiketli kümede az olan sınıfa ağırlık. Planlı bir kol: soğuk başlangıç gözlenirse devreye girer | Tetik koşulu F3'te sayıyla tanımlanır (ör. başlangıç kümesinde tohum başına yıkılmış bina sayısı) |
+| Kesme sırası | GPU süresi yetmezse plan sondan kısaltılır: (1) %5'e kadarki eğri, bütün tohumlar (2) %10–20 noktaları (3) hibrit kol (4) "her turda sıfırdan" duyarlılık testi | F2'deki GPU süresi |
 | Bina düzeyine aktarım | Çoğunluk oyu, ortalama olasılık ve sınıf ağırlıklı oy, P1'de doğrulama setinde karşılaştırılıp biri dondurulur | — |
 | Kaynak havuzu eşitleme | En küçük havuzun bina sayısına alt örnekleme | — |
 | Blok büyüklüğü ve tampon | F1'deki konum dağılımına göre | Testte yeterli yıkılmış bina olması |
@@ -84,7 +87,7 @@ Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Her fazın 
 ### F1 · Veri pilotu (29–31 Ekim)
 1. Türkiye bina etiketlerini (instance sürümü) ve karoların konum bilgisini indir.
 2. Karo ve bina bazında sınıf sayımlarını çıkar. Ayrıca kaynak olayların sınıf sayımlarını çıkar (RQ2 havuzları için).
-3. Karoları konuma göre bölgelere ayır. Coğrafi blokları ve tamponu tanımla. Aday havuzu, doğrulama ve test bölmelerini oluştur.
+3. Karoları konuma göre bölgelere ayır. Coğrafi blokları ve tamponu tanımla. Blokları yıkılmış oranına göre tabakalı dağıtarak aday havuzu, doğrulama ve test bölmelerini oluştur. Testte birden fazla şehir olsun.
 4. Her bölmede sınıf bazında bina sayısını raporla.
 
 **Çıktılar:** `scripts/` altında sayım betiği, `docs/veri_ozeti.md`, blok haritası (PNG), `splits/split_manifest.csv`.
@@ -179,7 +182,7 @@ Takip edilir.
 **Risk:** Yalnız deprem havuzu ince. Sınırlılık açıkça yazılır.
 
 ### P3 · Aktif öğrenme, ana deney (Ocak – Nisan 2027) → İP3
-- Kollar: rastgele (coğrafi tabakalı), ortalama entropi, k-center. Hibrit kol yalnız GPU süresi kalırsa.
+- Kollar: rastgele (coğrafi tabakalı), ortalama entropi, k-center. Hibrit kol, soğuk başlangıç gözlenirse devreye girer (tetik F3'te).
 - %1 ortak başlangıçtan bütçe adımlarıyla %20'ye kadar. Warm-start, sabit adım sayısı. Tohum sayısı F3 kararına göre.
 - %5'te "her turda sıfırdan" duyarlılık testi.
 - Analiz: öğrenme eğrileri, AULC, %5 noktasında eşleştirilmiş farklar, güven aralıkları, Holm düzeltmesi.
@@ -216,7 +219,8 @@ Dört koşul, tam havuzda ve %5 bütçede:
 | Aktif öğrenme rastgeleyi geçemez | Orta | Eşit koşullu karşılaştırma yine de raporlanır. Literatürdeki karışık bulgularla tartışılır; olumsuz sonuç da katkıdır |
 | GPU süresi yetmez | Orta | Tohum veya bütçe adımı azaltılır, kırpma/batch küçültülür. Öncelik %5 noktası |
 | Testte yıkılmış bina az | Düşük–orta | Blok tasarımı F1'de buna göre yapılır; gerekirse test alanı büyütülür |
-| Yalnız deprem havuzu çok ince | Yüksek | Eşit boyut kıyası küçük ölçekte yapılır, sınırlılık yazılır |
+| Yalnız deprem havuzu çok ince | Yüksek | RQ2 keşif amaçlı yazılır. Eşit boyut kıyası küçük ölçekte yapılır, sınırlılık açıkça belirtilir |
+| Soğuk başlangıç (başlangıç kümesinde çok az yıkılmış bina) | Orta | Hibrit kol devreye girer. Başlangıçtaki yıkılmış bina sayısı her tohum için raporlanır |
 | Hazır model yüklenmez veya tutarsız | Düşük | Kısa U-Net başlangıç çizgisi |
 | Coğrafi sızıntı | Düşük | Tampon bölge ve manifest kontrolü |
 | Lisans kısıtı (NC) | Düşük | Ticari olmayan kullanım, atıf, veri yeniden dağıtılmaz |

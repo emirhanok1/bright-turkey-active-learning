@@ -14,3 +14,8 @@
 
 ## Günlük
 - **29 Eki 2026:** Repo açıldı. Yol haritası ve kapsam kararı (001) yazıldı.
+- **29 Eki 2026:** Dört risk önlemi plana işlendi:
+  - RQ2 keşif amaçlı
+  - GPU yetmezse kesme sırası
+  - yıkılmış oranına göre tabakalı test blokları
+  - hibrit kolun tetiği
