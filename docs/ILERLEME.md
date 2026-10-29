@@ -34,3 +34,9 @@
   - RQ2 başvuruda ek analiz oldu
   - ana bildiri hedefi UBMK/ASYU oldu
   - Zenodo modelleri ve SİU tarihleri doğrulandı
+- **29 Eki 2026:** Teknik başlangıç ve yenilik araştırması kaynağından doğrulandı (karar 004):
+  - Noto etiketleri açık, vekil hedef kullanılabilir
+  - instance etiketlerinin Zenodo kaydı bulundu
+  - Kaggle sınırları resmî dokümandan alındı
+  - P0'a koşu kaydı ve kaldığı yerden devam kuralları eklendi
+  - aktif öğrenme riski yükseltildi, yakın çalışma riski eklendi

@@ -15,7 +15,7 @@ Bu belge projenin tek plan kaynağıdır. Fazların durumu `ILERLEME.md` dosyas�
 
 ### İkincil ve keşif amaçlı sorular
 - **RQ2 (kaynak havuzu):** Ön eğitim havuzu yalnız depremlerden, deprem dışı afetlerden ya da hepsinden oluştuğunda Türkiye'ye aktarım nasıl değişir?
-  - Yalnız deprem havuzu ince: Türkiye dışında yaklaşık 807 yıkılmış bina var, bunun 791'i Noto depreminde (F1'de doğrulanacak).
+  - Yalnız deprem havuzu ince: Türkiye dışında yaklaşık 807 yıkılmış bina var, bunun 791'i Noto depreminde. Noto'daki 791, yayımlanmış instance etiketlerinden doğrulandı; toplam F1'de sayılır.
   - Bu yüzden sonuç genel bir "afet türü" bulgusu olarak değil, "bu havuzlarla gözlenen fark" olarak sunulur.
 - **RQ3 (optik yokluğu):** Uygun afet öncesi optik görüntü yokken yalnız SAR ile ne kadar başarı korunur? Eğitimde optiği rastgele kapatmak (modality dropout) bu kaybı azaltır mı?
 
@@ -71,7 +71,7 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | Başlangıç modeli | `ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth` (Zenodo 15349462, 268,8 MB; varlığı doğrulandı): BRIGHT'ın Türkiye'yi hiç görmemiş modeli. Aynı kayıtta U-Net karşılığı ve Noto için Noto'yu görmemiş modeller de var |
 | Model ailesi | DamageFormer (ana), U-Net (kontrol) |
 | Eğitim rejimi | Her turda bir önceki turun ağırlıklarından devam (warm-start). Her turda eşit eğitim miktarı. Erken durdurma ve checkpoint seçimi yok; son ağırlıklar kullanılır |
-| Hesaplama | Eğitim Kaggle ve Colab'da (T4/P100). Yerel GTX 1050 (3 GB) yalnız veri betikleri ve küçük kod testleri için |
+| Hesaplama | Eğitim Kaggle'da, yedek Colab. Kaggle'ın resmî dokümanlarına göre (29 Ekim'de doğrulandı): oturum en fazla 12 saat, haftalık GPU kotası 30 saat ya da biraz fazlası, 20 GB kalıcı çıktı alanı, GPU seçeneği tek P100 ya da iki T4. Yerel GTX 1050 (3 GB) yalnız veri betikleri ve küçük kod testleri için |
 | Yayın | Zorunlu çıktılar bitirme raporu ve bir bildiri. Hedef bildiri UBMK ya da ASYU 2027 (2027 tarihleri ilan edilmedi; 2026'da son gün haziranda). SİU 2027 yalnız P1 ve erken P3 sonuçları yetişirse: son gün 1 Şubat 2027, en fazla 4 sayfa, Türkçe (doğrulandı). Konferans ücreti 2209-A bütçesine yazılamaz |
 
 ### F1–F3'te kesinleşecek açık kararlar
@@ -96,7 +96,7 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | **Aday havuzu (P)** | Aday havuzu bloklarındaki bütün bina örnekleri. Sayısı N_P |
 | **Sorgu bütçesi** | Aktif öğrenmenin eğitim için etiketini açtığı bina sayısı ÷ N_P. %1'lik başlangıç dahil. "%5" her zaman bu oran demektir |
 | **Test (T)** | Test bloklarındaki binalar. Hiçbir karara girmez; yalnız raporlama içindir |
-| **Doğrulama** | Türkiye'de ayrı doğrulama seti yok. Tasarım kararları Türkiye dışında verilir:<br>• Aktarım yöntemi ve arka plan maskesi: Türkiye dışı olayların doğrulama verisinde.<br>• Eğitim miktarı kuralı ve ince ayar verisi: Noto depremini "vekil hedef" alarak. Noto'yu hiç görmemiş hazır DamageFormer modeli kullanılır (Zenodo'da var, doğrulandı) ve aynı az etiket protokolü uygulanır.<br>Bu kararlar Türkiye test etiketlerini görmez. |
+| **Doğrulama** | Türkiye'de ayrı doğrulama seti yok. Tasarım kararları Türkiye dışında verilir:<br>• Aktarım yöntemi ve arka plan maskesi: Türkiye dışı olayların doğrulama verisinde.<br>• Eğitim miktarı kuralı ve ince ayar verisi: Noto depremini "vekil hedef" alarak. Noto'yu hiç görmemiş hazır DamageFormer modeli kullanılır (Zenodo'da var, doğrulandı) ve aynı az etiket protokolü uygulanır. Noto etiketleri açık: 79 karo; instance etiketi 70 karoda, toplam 6.981 bina (hasarsız 5.907 / hasarlı 283 / yıkılmış 791). Vekil hedef küçük olduğundan yalnız kaba kararlar için kullanılır.<br>Bu kararlar Türkiye test etiketlerini görmez. |
 | **Toplam etiketleme maliyeti** | Türkiye'de açılan etiketlerin toplamı, yani sorgu bütçesinin kendisi. Gizli bir doğrulama maliyeti yoktur. Bu, yeni bir afette gerçekçi olan durumdur |
 
 **Örnek hesap (yer tutucu):** N_P = 90.000 ise %1 = 900 bina, %5 = 4.500 bina. Gerçek sayılar F1'den sonra yazılır.
@@ -191,7 +191,7 @@ Veri bu hedeflere izin vermiyorsa ulaşılan değerler ve doğurduğu sınırlı
 1. **Test blokları dondurulmuştur.** Sorgu, eşik, kayıp, eğitim miktarı ve kaynak seçimi test etiketlerini asla görmez.
 2. **Kollar yalnız seçim stratejisinde ayrışır.** Başlangıç binaları, model, kayıp fonksiyonu, veri artırma, optimizer, eğitim miktarı ve son ağırlık kuralı aynıdır.
 3. **Türkiye'de açılan her etiket bütçeden sayılır.** Türkiye'de gizli doğrulama seti yoktur.
-4. **Her koşu kayıt altında:** konfigürasyon, tohum, manifest hash'i ve git commit'iyle `deneyler.csv` dosyasına yazılır.
+4. **Her koşu kayıt altında:** konfigürasyon, tohum, manifest hash'i, git commit'i (kaydedilmemiş değişiklik varsa bu da), kütüphane sürümleri ve GPU adıyla `deneyler.csv` dosyasına yazılır.
 5. **Birimler karıştırılmaz.** Bina sayısı, bina pikseli ve karo sayısı ayrı raporlanır.
 6. **"İlk kez" denmez.** Katkı, en yakın çalışmalarla farkı belirtilerek dar ve kanıtlanabilir biçimde yazılır.
 7. **Ham veri repoya girmez.** Lisans: optik ve etiketler CC BY-NC 4.0, SAR CC BY 4.0.
@@ -212,7 +212,13 @@ Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Çıktılar
 **Bitti:** ARBİS tamam, Kaggle'da GPU açılıyor, form alanları elimizde.
 
 ### F1 · Veri pilotu (29–31 Ekim)
-1. Türkiye bina etiketlerini (instance sürümü), hedef maskeleri ve karoların konum bilgisini indir. Hazır modellerin varlığı doğrulandı: Türkiye ve Noto için, onları hiç görmemiş DamageFormer ve U-Net modelleri Zenodo 15349462'de.
+1. Türkiye bina etiketlerini (instance sürümü), hedef maskeleri ve karoların konum bilgisini indir.
+   - **Kaynak:** BRIGHT Zenodo kaydı 14619797'nin güncel sürümü 2.4 (kayıt 20072020).
+     - Instance etiketleri: `cvprw26_trainval_instance_labels.zip` (31,2 MB, COCO biçimi)
+     - Piksel etiketleri: `target.zip` (47,6 MB)
+     - Görüntüler: `pre-event.zip` (8,0 GB) ve `post-event.zip` (3,3 GB)
+   - Instance etiketlerinde, 2026 yarışmasının gizli tuttuğu holdout karoları yok (Noto'da 79 karonun 9'u). Türkiye'deki 1.114 − 1.001 = 113 karoluk fark muhtemelen bundan kaynaklanıyor; F1'de kontrol edilir.
+   - Hazır modellerin varlığı doğrulandı: Türkiye ve Noto için, onları hiç görmemiş DamageFormer ve U-Net modelleri Zenodo 15349462'de.
 2. Sınıf kodlarını ve etiket biçimini dosyadan oku. Dönüşüm tablosunu yaz.
 3. Bina birimini netleştir: karo sınırında bölünen binalar, çakışan ayak izleri, çok küçük binalar.
 4. Karo ve bina bazında sınıf sayımlarını çıkar; kaynak olaylar için de (RQ2 havuz tablosu).
@@ -232,12 +238,16 @@ Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Çıktılar
 - Yeterlilik ölçütleri sağlandı, sağlanamadıysa nedeni yazıldı.
 
 ### F2 · Hesaplama pilotu (31 Ekim – 2 Kasım)
-1. Kaggle notebook'u: BRIGHT kodu, Türkiye görüntüleri, hazır sıfır örnekli model. Veriler bir kez özel Kaggle veri setine kaydedilir.
+1. Kaggle notebook'u: BRIGHT kodu, Türkiye görüntüleri, hazır sıfır örnekli model. Veriler bir kez özel Kaggle veri setine kaydedilir. Sınırlar: veri seti başına 200 GB, en fazla 50 üst düzey dosya.
 2. Hazır modeli BRIGHT'ın kendi Türkiye testinde çalıştırıp makaleyle karşılaştır (DamageFormer sıfır örnekli mIoU 37,20). Ardından bizim test bloklarımızda bina düzeyinde ölç.
 3. Ölç:
    - kısa ince ayarda iterasyon süresi ve en yüksek bellek
    - aday havuzunun tamamında bir tahmin geçişinin süresi
    - checkpoint kaydetme süresi
+   - tek P100 ile iki T4'ün karşılaştırması: iki T4'te her GPU'da bir koşu olmak üzere iki koşu aynı anda çalışabiliyor mu? Kotadan ne kadar düşüyor? İki GPU'nun kotaya nasıl sayıldığı dokümanda yazmıyor, bu yüzden kota sayfasına koşudan önce ve sonra bakılır.
+4. Devam etme yolunu bir kez dene:
+   - Uzun koşular arka planda "Save & Run All" sürümü olarak çalışır. Etkileşimli oturum 20 dakika boşta kalınca kapanabilir.
+   - Kesintide, bir önceki sürümün çıktısındaki checkpoint'ten devam edilir.
 
 **Çıktılar:**
 - `notebooks/kaggle_pilot.ipynb`
@@ -299,6 +309,11 @@ Fazların yanındaki iş paketi eşlemesi taslaktır; F4'te kesinleşir.
 - Ölçüm modülü: bina düzeyi recall, precision, F1, karışıklık matrisi, mIoU, AULC. Elle hesaplanmış oyuncak örnekte doğrulanır.
 - İstatistik modülü: blok bootstrap, Bonferroni düzeltmeli güven aralıkları ve Bölüm 6'daki karar kuralı
 - YAML konfigürasyon, tohum yönetimi, `deneyler.csv`
+- **Koşu kaydı ve kaldığı yerden devam:**
+  - Her koşunun sabit bir kimliği ve durumu var: bekliyor, çalışıyor, kesildi, bitti. Kesilen koşu aynı kimlikle devam eder.
+  - Checkpoint şunları içerir: model, optimizer, öğrenme oranı planlayıcısı, AMP ölçekleyicisi, rastgelelik durumları ve aktif öğrenme durumu (her turda seçilen bina kimlikleri).
+  - Checkpoint önce geçici adla yazılıp sonra yerine taşınır; böylece yarım dosya kalmaz.
+  - Günlük CSV'de tutulur; ayrı bir deney takip servisi gerekmez.
 
 **Bitti:** Eğitim → tahmin → bina ölçümü → kayıt zinciri tek komutla çalışıyor. Ölçüm modülü oyuncak örnekte doğru.
 
@@ -340,7 +355,7 @@ Bölüm 7'deki dört koşul. **Bitti:** Her koşul ayrı satırda; eğitim girdi
 
 | Risk | Olasılık | B planı |
 |---|---|---|
-| Aktif öğrenme rastgeleyi geçemez | Orta | Eşit koşullu karşılaştırma yine raporlanır; olumsuz sonuç da katkıdır |
+| Aktif öğrenme rastgeleyi geçemez | Orta–yüksek: xBD'de belirsizlik tabanlı yöntemler rastgeleyi geçemedi (Dankers 2023) | Eşit koşullu karşılaştırma yine raporlanır; olumsuz sonuç da katkıdır. Başvuruda bu karışık önceki kanıt, sorunun neden hâlâ açık olduğunun gerekçesi olarak yazılır |
 | İş yükü tahmini düşük kalır | Orta | F3'teki tam koşu matrisi ve %30 pay. Genişletmeler sondan kesilir; asgari plan korunur |
 | GPU süresi yetmez | Orta | Kırpma ve batch küçültülür, Colab yedeği, genişletmeler kesilir |
 | Testte yıkılmış bina veya bağımsız blok az | Düşük–orta | Bölme F1'de yeniden tasarlanır; olmuyorsa sınırlılık yazılır |
@@ -350,6 +365,7 @@ Bölüm 7'deki dört koşul. **Bitti:** Her koşul ayrı satırda; eğitim girdi
 | Az etiketle ince ayarda model kaynak bilgisini unutur, sıfır örnekli modelden kötüleşir | Orta | Kaynak karolarla karışık ince ayar ve eğitim miktarı kuralı, P1'de vekil hedefte (Noto) seçilir |
 | Coğrafi sızıntı | Düşük | Tampon bölge ve manifest kontrolü |
 | Lisans kısıtı | Düşük | Ticari olmayan kullanım, atıf, veri yeniden dağıtılmaz |
+| Çok yakın bir çalışma yayımlanır. Sıralı hasar sınıfları için aktif öğrenme yöntemi U2AL (Bonn Üniversitesi) yayın sürecinde; verisi henüz bilinmiyor | Düşük–orta | 10 Kasım'dan önce yeniden aranır. Farkımız: optik + SAR, deprem hedefi, coğrafi bloklu test, bina birimli bütçe |
 
 ---
 
@@ -357,7 +373,7 @@ Bölüm 7'deki dört koşul. **Bitti:** Her koşul ayrı satırda; eğitim girdi
 
 - **Kod:** Her deney bir git commit'ine bağlı.
 - **Konfigürasyon:** Tek YAML dosyası.
-- **Veri:** `split_manifest.csv`, hash'i ve BRIGHT sürüm numarası.
+- **Veri:** `split_manifest.csv`, hash'i ve BRIGHT sürüm numarası (şu an Zenodo 2.4).
 - **Rastgelelik:** Model başlangıcı, minibatch sırası ve sorgu için ayrı tohumlar.
 - **Günlük:** `deneyler.csv`.
 - **Kararlar:** `docs/kararlar/NNN-baslik.md`.
