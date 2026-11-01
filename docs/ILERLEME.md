@@ -3,7 +3,7 @@
 | Faz | Durum | Tarih | Not |
 |---|---|---|---|
 | F0 Hazırlık | Devam ediyor | 27 Eki – 2 Kas | Repo ve yol haritası hazır. Kalan: ARBİS, Kaggle telefon doğrulaması, 2209-A formunun indirilmesi |
-| F1 Veri pilotu | Bekliyor | 1–2 Kas | |
+| F1 Veri pilotu | Bitti (onaylandı) | 1 Kas | Sayılar doğrulandı; bölme, manifest ve harita hazır (`veri_ozeti.md`) |
 | F2 Hesaplama pilotu | Bekliyor | 2–3 Kas | Notebook'u yürütücü Kaggle'da çalıştırır |
 | F3 Deney protokolü | Bekliyor | 2–3 Kas | |
 | F4 Proje yönetimi | Bekliyor | 4–5 Kas | |
@@ -45,3 +45,8 @@
   - taslak son güne bırakılmayacak; danışman okuyup revizyon verecek
   - kaynakçada uydurma kaynağa sıfır tolerans
 - **1 Kas 2026:** Takvim sıkıştırıldı. Form iki parça halinde danışmana gidecek: 3 Kasım ve 5 Kasım.
+- **1 Kas 2026:** F1 veri pilotu (`veri_ozeti.md`):
+  - Türkiye sayıları doğrulandı: 1.001 karo, 119.714 bina. Eksik 113 karo, 2026 yarışmasının holdout listesi.
+  - Sınıf kodları sabitlendi: 0 arka plan, 1 hasarsız, 2 hasarlı, 3 yıkılmış.
+  - Bina birimi, çakışma ve küçük bina kuralları yazıldı.
+  - Bölme kuruldu: 3×3 karoluk bloklar, 100 m tampon, N_P = 84.668. Testte 450 yıkılmış, yıkılmış içeren 23 blok, 7 yerleşim.

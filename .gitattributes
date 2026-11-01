@@ -1,0 +1,2 @@
+# Bölme manifesti SHA-256 ile doğrulanır; satır sonu dönüşümü özeti bozmasın.
+splits/* -text

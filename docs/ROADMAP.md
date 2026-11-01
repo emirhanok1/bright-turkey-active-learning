@@ -15,7 +15,7 @@ Bu belge projenin tek plan kaynağıdır. Fazların durumu `ILERLEME.md` dosyas�
 
 ### İkincil ve keşif amaçlı sorular
 - **RQ2 (kaynak havuzu):** Ön eğitim havuzu yalnız depremlerden, deprem dışı afetlerden ya da hepsinden oluştuğunda Türkiye'ye aktarım nasıl değişir?
-  - Yalnız deprem havuzu ince: Türkiye dışında yaklaşık 807 yıkılmış bina var, bunun 791'i Noto depreminde. Noto'daki 791, yayımlanmış instance etiketlerinden doğrulandı; toplam F1'de sayılır.
+  - Yalnız deprem havuzu ince: Türkiye dışında 807 yıkılmış bina var (F1'de sayıldı): Noto 791, Haiti 9, Fas 7.
   - Bu yüzden sonuç genel bir "afet türü" bulgusu olarak değil, "bu havuzlarla gözlenen fark" olarak sunulur.
 - **RQ3 (optik yokluğu):** Uygun afet öncesi optik görüntü yokken yalnız SAR ile ne kadar başarı korunur? Eğitimde optiği rastgele kapatmak (modality dropout) bu kaybı azaltır mı?
 
@@ -62,7 +62,7 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | Konu | Karar |
 |---|---|
 | Veri | BRIGHT (Chen vd., ESSD 2025): afet öncesi VHR optik + afet sonrası VHR SAR, 14 olay, uzman etiketli |
-| Hedef olay | Türkiye 2023 depremi, 2026 instance sürümü bina etiketleri. Sayılar F1'de kendimiz sayılarak kesinleşir |
+| Hedef olay | Türkiye 2023 depremi, 2026 instance sürümü bina etiketleri: 1.001 karo, 119.714 bina (F1'de sayıldı, `veri_ozeti.md`) |
 | Görev | Bina ayak izine koşullu hasar sınıflandırma. Piksel tahmini, bina sınırları içinde bina düzeyine aktarılır |
 | Sınıflar | hasarsız / hasarlı / yıkılmış (+ piksel düzeyinde arka plan) |
 | Birincil ölçüt | %5 sorgu bütçesinde, test bloklarında bina düzeyi yıkılmış recall |
@@ -77,8 +77,8 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 ### F1–F3'te kesinleşecek açık kararlar
 | Konu | Varsayılan | Ne zaman, neye göre |
 |---|---|---|
-| Sınıf kodları | Beklenti: 0 arka plan, 1 hasarsız, 2 hasarlı, 3 yıkılmış. Doğrulanmadan kullanılmaz | F1, dosyadan okunur. Dönüşüm tablosu protokolde sabitlenir |
-| Karo sınırında bölünen bina | Karo başına ayrı örnek mi, birleştirme mi? | F1, verideki sıklığa göre; sayımlarda tutarlı uygulanır |
+| Sınıf kodları | **Kesinleşti:** 0 arka plan, 1 hasarsız, 2 hasarlı, 3 yıkılmış; instance kodları aynı | F1'de dosyadan okundu. Dönüşüm tablosu protokolde sabitlenir |
+| Karo sınırında bölünen bina | **Kesinleşti:** karo başına ayrı örnek (binaların %15,4'ü bölünmüş aday) | F1 (`veri_ozeti.md` Bölüm 4) |
 | Tur başına eğitim miktarı | Etiketli bina sayısına bağlı kural (ör. etiketli küme üzerinde sabit sayıda epoch eşdeğeri, üst sınırlı). Aynı bütçede bütün kollar aynı miktarı alır | Seçim yöntemi F3'te yazılır; seçim P1'de vekil hedefte (Noto) yapılır |
 | İnce ayar verisi | Türkiye'deki etiketli binalar + sabit oranda kaynak olay karoları. Az etiketle ince ayarda modelin kaynak bilgisini unutmasını önlemek için. Seçenek: yalnız Türkiye | Seçim yöntemi F3'te; seçim P1'de vekil hedefte (Noto) |
 | Arka plan pikselleri | Kayba dahil (Bölüm 5) | F3; P1'de "yok say" seçeneğiyle karşılaştırılır |
@@ -99,9 +99,9 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | **Doğrulama** | Türkiye'de ayrı doğrulama seti yok. Tasarım kararları Türkiye dışında verilir:<br>• Aktarım yöntemi ve arka plan maskesi: Türkiye dışı olayların doğrulama verisinde.<br>• Eğitim miktarı kuralı ve ince ayar verisi: Noto depremini "vekil hedef" alarak. Noto'yu hiç görmemiş hazır DamageFormer modeli kullanılır (Zenodo'da var, doğrulandı) ve aynı az etiket protokolü uygulanır. Noto etiketleri açık: 79 karo; instance etiketi 70 karoda, toplam 6.981 bina (hasarsız 5.907 / hasarlı 283 / yıkılmış 791). Vekil hedef küçük olduğundan yalnız kaba kararlar için kullanılır.<br>Bu kararlar Türkiye test etiketlerini görmez. |
 | **Toplam etiketleme maliyeti** | Türkiye'de açılan etiketlerin toplamı, yani sorgu bütçesinin kendisi. Gizli bir doğrulama maliyeti yoktur. Bu, yeni bir afette gerçekçi olan durumdur |
 
-**Örnek hesap (yer tutucu):** N_P = 90.000 ise %1 = 900 bina, %5 = 4.500 bina. Gerçek sayılar F1'den sonra yazılır.
+**Gerçek sayılar (F1):** N_P = 84.668, yani %1 = 847 bina, %5 = 4.233 bina.
 
-**Soğuk başlangıç göstergesi:** Her tohum için %1'lik başlangıç kümesindeki yıkılmış bina sayısı raporlanır. Yıkılmış oranı %1,6 ise 900 binada yaklaşık 14 yıkılmış bina beklenir. Hibrit kol iki durumdan birinde tetiklenir; eşikler F3'te sayıyla yazılır:
+**Soğuk başlangıç göstergesi:** Her tohum için %1'lik başlangıç kümesindeki yıkılmış bina sayısı raporlanır. Havuzda yıkılmış oranı %1,51; 847 binada yaklaşık 13 yıkılmış bina beklenir. Hibrit kol iki durumdan birinde tetiklenir; eşikler F3'te sayıyla yazılır:
 - Bir tohumda başlangıç kümesindeki yıkılmış sayısı bir eşiğin altında kalırsa
 - Entropi kolu ilk iki turda rastgeleden daha az yıkılmış bina seçerse
 
@@ -116,7 +116,7 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | Etiketi açılmamış bir binanın ayak izi içinde | Yok sayılır (`ignore_index = 255`) |
 | Hiçbir bina ayak izinin içinde değil | Arka plan |
 
-**Gerekçe:** Görev ayak izine koşullu. Afet öncesi bina ayak izleri gerçek bir afette de bilinir (açık bina envanterleri), bu yüzden "burada bina yok" bilgisi etiket bütçesine sayılmaz. Ayak izi çakışmaları ve çok küçük binalar için kural F1'de yazılır.
+**Gerekçe:** Görev ayak izine koşullu. Afet öncesi bina ayak izleri gerçek bir afette de bilinir (açık bina envanterleri), bu yüzden "burada bina yok" bilgisi etiket bütçesine sayılmaz. Ayak izi çakışmaları ve çok küçük binalar için kurallar `veri_ozeti.md` Bölüm 4'te.
 
 ### Bina düzeyi tahmin
 1. Ayak izi içindeki her pikselde hasarsız, hasarlı ve yıkılmış olasılıkları alınır. Arka plan olasılığı dışarıda bırakılır ve üçü yeniden normalize edilir.
@@ -151,10 +151,10 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 ### Yeterlilik ölçütleri
 F1'de kontrol edilir; sağlanmazsa bölme yeniden tasarlanır. Hedefler:
 - **Testte en az 300 yıkılmış bina.** Recall %50 civarındaysa binom güven aralığının yarı genişliği yaklaşık ±6 puan olur.
-- **En az 15 bağımsız test bloğu,** böylece blok bootstrap anlamlı olur.
+- **En az 15 bağımsız test bloğu,** böylece blok bootstrap anlamlı olur. Yıkılmış recall'a yalnız yıkılmış içeren bloklar katkı verdiği için bu bloklarla sayılır.
 - **En az 2 şehir.**
 
-Veri bu hedeflere izin vermiyorsa ulaşılan değerler ve doğurduğu sınırlılık açıkça yazılır.
+Veri bu hedeflere izin vermiyorsa ulaşılan değerler ve doğurduğu sınırlılık açıkça yazılır. **F1 sonucu:** 450 yıkılmış, yıkılmış içeren 23 blok (toplam 34), 7 yerleşim.
 
 ---
 
@@ -219,7 +219,7 @@ Takvim 1 Kasım'da sıkıştırıldı; güncel tarihler aşağıda ve `ILERLEME.
      - Instance etiketleri: `cvprw26_trainval_instance_labels.zip` (31,2 MB, COCO biçimi)
      - Piksel etiketleri: `target.zip` (47,6 MB)
      - Görüntüler: `pre-event.zip` (8,0 GB) ve `post-event.zip` (3,3 GB)
-   - Instance etiketlerinde, 2026 yarışmasının gizli tuttuğu holdout karoları yok (Noto'da 79 karonun 9'u). Türkiye'deki 1.114 − 1.001 = 113 karoluk fark muhtemelen bundan kaynaklanıyor; F1'de kontrol edilir.
+   - Instance etiketlerinde, 2026 yarışmasının gizli tuttuğu holdout karoları yok (Noto'da 79 karonun 9'u). Türkiye'deki 1.114 − 1.001 = 113 karoluk fark bundan kaynaklanıyor (F1'de doğrulandı).
    - Hazır modellerin varlığı doğrulandı: Türkiye ve Noto için, onları hiç görmemiş DamageFormer ve U-Net modelleri Zenodo 15349462'de.
 2. Sınıf kodlarını ve etiket biçimini dosyadan oku. Dönüşüm tablosunu yaz.
 3. Bina birimini netleştir: karo sınırında bölünen binalar, çakışan ayak izleri, çok küçük binalar.
