@@ -202,16 +202,18 @@ Veri bu hedeflere izin vermiyorsa ulaşılan değerler ve doğurduğu sınırlı
 
 Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Çıktıları yürütücü onaylar.
 
-### F0 · Hazırlık (27–29 Ekim)
+Takvim 1 Kasım'da sıkıştırıldı; güncel tarihler aşağıda ve `ILERLEME.md` dosyasında. Danışman taslağı okuyup revizyon vereceği için form iki parça halinde erken gönderilir.
+
+### F0 · Hazırlık (27 Ekim – 2 Kasım)
 - ARBİS kaydı
 - Kaggle telefon doğrulaması ve haftalık GPU kotasının not edilmesi
 - Danışmana 11 Kasım 17:30 onay tarihinin bildirilmesi
-- TYBS form alanlarının ekran görüntüleri
+- 2209-A başvuru formunun TÜBİTAK sayfasından indirilmesi (repo dışında tutulur, kişisel bilgi içerir)
 - Repo ve yol haritası
 
 **Bitti:** ARBİS tamam, Kaggle'da GPU açılıyor, form alanları elimizde.
 
-### F1 · Veri pilotu (29–31 Ekim)
+### F1 · Veri pilotu (1–2 Kasım)
 1. Türkiye bina etiketlerini (instance sürümü), hedef maskeleri ve karoların konum bilgisini indir.
    - **Kaynak:** BRIGHT Zenodo kaydı 14619797'nin güncel sürümü 2.4 (kayıt 20072020).
      - Instance etiketleri: `cvprw26_trainval_instance_labels.zip` (31,2 MB, COCO biçimi)
@@ -237,7 +239,7 @@ Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Çıktılar
 - Sınıf kodları sabitlendi.
 - Yeterlilik ölçütleri sağlandı, sağlanamadıysa nedeni yazıldı.
 
-### F2 · Hesaplama pilotu (31 Ekim – 2 Kasım)
+### F2 · Hesaplama pilotu (2–3 Kasım)
 1. Kaggle notebook'u: BRIGHT kodu, Türkiye görüntüleri, hazır sıfır örnekli model. Veriler bir kez özel Kaggle veri setine kaydedilir. Sınırlar: veri seti başına 200 GB, en fazla 50 üst düzey dosya.
 2. Hazır modeli BRIGHT'ın kendi Türkiye testinde çalıştırıp makaleyle karşılaştır (DamageFormer sıfır örnekli mIoU 37,20). Ardından bizim test bloklarımızda bina düzeyinde ölç.
 3. Ölç:
@@ -267,15 +269,22 @@ Her fazın "bitti" ölçütleri sağlanmadan sonraki faza geçilmez. Çıktılar
 
 **Bitti:** Her araştırma sorusu bir deneye, bir ölçüte ve bir karar kuralına bağlı. Asgari plan kotaya rahatça sığıyor; genişletmelerin maliyeti biliniyor.
 
-### F4 · Proje yönetimi (3–4 Kasım)
+### F4 · Proje yönetimi (4–5 Kasım)
 - **İş paketleri:** 1.–12. aylar. Asgari plan çekirdeği oluşturur. Her iş paketinin başarı ölçütü ve katkı yüzdesi var; toplam 100. Literatür, rapor, paylaşım ve malzeme alımı ayrı iş paketi değil.
 - **Risk ve B planı tablosu:** Genişletmeler kısaltılabilir kısımlar olarak yazılır.
 - **Bütçe:** en fazla 12.000 TL, her kalemin gerekçesi. Konferans, yayın, konaklama ve yemek giderleri yazılamaz.
 - **Yaygın etki:** üç kategori (bilimsel, ekonomik/sosyal, yeni proje).
 - **Araştırma olanakları:** kişisel bilgisayar, bulut GPU, açık veri ve kod.
 
-### F5 · Form metinleri (4–7 Kasım)
-**Sıra:** 1.1 → 1.2 → 2 → 3.1 → 3.2 → 3.3 → 4 → bütçe gerekçesi → kaynakça → özet → beyan satırı.
+### F5 · Form metinleri (3–5 Kasım)
+Bölüm numaraları indirilen formdan alınır. Danışmana iki parça halinde gider:
+- **1. parça (3 Kasım akşamı):** özet, amaç, özgün değer, literatür, kaynakça. Kaynakça bilerek erken gider.
+- **2. parça (5 Kasım akşamı):** yöntem, iş planı, riskler, bütçe gerekçesi, yaygın etki, beyan satırı.
+
+**Kaynakça kuralı:** Uydurma kaynağa sıfır tolerans. Danışmana göre geçen dönem onay alan birçok proje bu yüzden reddedildi.
+- Açılıp okunmamış kaynak girmez.
+- Her DOI Crossref'te çözülür; başlık ve yazarlar birebir eşleşir.
+- Kaynağa dayandırılan cümle kaynakta gerçekten bulunur. Sayılar tam metinden alınır.
 
 Her bölüm ayrı yazılır ve onaylanır. **Bitti (her bölüm için):**
 - en az 350 karakter
@@ -284,7 +293,9 @@ Her bölüm ayrı yazılır ve onaylanır. **Bitti (her bölüm için):**
 - marka adları öne çıkarılmamış
 - sonuç vaadi yok
 
-### F6 · Kalite kontrolü (8 Kasım)
+### F6 · Danışman revizyonları ve kalite kontrolü (6–8 Kasım)
+- Danışmanın revizyonları işlenir.
+- **Kaynak doğrulama tablosu** danışmana verilir: kaynak, DOI bağlantısı, dayandığı cümle, nereden doğrulandığı (tam metin ya da özet).
 - Tutarlılık matrisi: araştırma sorusu ↔ hedef ↔ yöntem ↔ iş paketi ↔ başarı ölçütü ↔ risk ↔ yaygın etki
 - Karakter sayımı, DOI ve link kontrolü
 - 35/25/20/20 kriterlerine göre hakem gözüyle okuma

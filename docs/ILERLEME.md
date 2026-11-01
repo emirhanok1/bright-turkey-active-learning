@@ -2,14 +2,14 @@
 
 | Faz | Durum | Tarih | Not |
 |---|---|---|---|
-| F0 Hazırlık | Devam ediyor | 27–29 Eki | Repo ve yol haritası hazır. Kalan: ARBİS, Kaggle telefon doğrulaması, danışmana tarih bildirimi |
-| F1 Veri pilotu | Bekliyor | 29–31 Eki | |
-| F2 Hesaplama pilotu | Bekliyor | 31 Eki – 2 Kas | |
+| F0 Hazırlık | Devam ediyor | 27 Eki – 2 Kas | Repo ve yol haritası hazır. Kalan: ARBİS, Kaggle telefon doğrulaması, 2209-A formunun indirilmesi |
+| F1 Veri pilotu | Bekliyor | 1–2 Kas | |
+| F2 Hesaplama pilotu | Bekliyor | 2–3 Kas | Notebook'u yürütücü Kaggle'da çalıştırır |
 | F3 Deney protokolü | Bekliyor | 2–3 Kas | |
-| F4 Proje yönetimi | Bekliyor | 3–4 Kas | |
-| F5 Form metinleri | Bekliyor | 4–7 Kas | |
-| F6 Kalite kontrolü | Bekliyor | 8 Kas | |
-| F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 |
+| F4 Proje yönetimi | Bekliyor | 4–5 Kas | |
+| F5 Form metinleri | Bekliyor | 3–5 Kas | 1. parça 3 Kas akşamı, 2. parça 5 Kas akşamı danışmana |
+| F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
+| F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
 | F8 E-imza | Bekliyor | 16–23 Kas | |
 
 ## Günlük
@@ -40,3 +40,8 @@
   - Kaggle sınırları resmî dokümandan alındı
   - P0'a koşu kaydı ve kaldığı yerden devam kuralları eklendi
   - aktif öğrenme riski yükseltildi, yakın çalışma riski eklendi
+- **30 Eki 2026:** Danışmanın notları:
+  - başvuru formu TÜBİTAK sayfasından indirilip doldurulacak
+  - taslak son güne bırakılmayacak; danışman okuyup revizyon verecek
+  - kaynakçada uydurma kaynağa sıfır tolerans
+- **1 Kas 2026:** Takvim sıkıştırıldı. Form iki parça halinde danışmana gidecek: 3 Kasım ve 5 Kasım.
