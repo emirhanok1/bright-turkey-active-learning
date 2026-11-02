@@ -30,17 +30,18 @@ class TileStore:
         folder, suffix = _LAYOUT[kind]
         return Path(self.root) / folder / f"{tile_id}{suffix}"
 
+    # np.array (not np.asarray): PIL buffers are read-only, and torch.from_numpy warns on read-only arrays
     def pre(self, tile_id: str) -> np.ndarray:
         """Optical image, (H, W, 3) uint8."""
-        return np.asarray(Image.open(self.path("pre", tile_id)))[..., :3]
+        return np.array(Image.open(self.path("pre", tile_id)))[..., :3]
 
     def post(self, tile_id: str) -> np.ndarray:
         """SAR amplitude, (H, W) uint8."""
-        return np.asarray(Image.open(self.path("post", tile_id)))
+        return np.array(Image.open(self.path("post", tile_id)))
 
     def target(self, tile_id: str) -> np.ndarray:
         """Pixel labels 0-3, (H, W) uint8."""
-        return np.asarray(Image.open(self.path("target", tile_id)))
+        return np.array(Image.open(self.path("target", tile_id)))
 
     def labels(self, tile_id: str) -> TileLabels:
         return load_tile_labels(self.path("labels", tile_id))

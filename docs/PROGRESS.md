@@ -52,3 +52,7 @@
   - Bölme kuruldu: 3×3 karoluk bloklar, 100 m tampon, N_P = 84.668. Testte 450 yıkılmış, yıkılmış içeren 23 blok, 7 yerleşim.
 - **2 Kas 2026:** Klasör, dosya, betik ve CSV sütun adları İngilizceye çevrildi; belgeler ve commit mesajları Türkçe kalıyor. Manifestin sütun adları İngilizce oldu; karo ataması değişmedi (değer değer doğrulandı), SHA-256 özeti değişti.
 - **2 Kas 2026:** Kaggle P100'ü 15 Eylül 2026'da emekliye ayırmış; hesaplama planları yalnız T4×2'ye göre.
+- **2 Kas 2026:** F2 veri hazırlama (Kaggle, CPU, 418 sn):
+  - Türkiye 1.114 + Noto 79 karo; instance etiketi 1.001 + 70. Görüntüler HF aynasından çekildi; her dosyanın boyutu ve CRC32'si Zenodo v2.4 ile aynı. Etiket zip'leri ve dört checkpoint MD5 ile doğrulandı.
+  - Özel Kaggle veri seti `bright-v24-turkey-noto` (7,31 GB) oluşturuldu. Veri seti, notebook'un kendi içinde çalışan ilk sürümüyle üretildi (commit `91eca1c`); kod sonra `src/bright_al/dataset.py`'ye taşındı.
+  - `GITHUB_TOKEN` Secret'ı kayıtlı (Save & Run All) çalıştırmada okunabildi.
