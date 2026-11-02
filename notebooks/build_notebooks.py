@@ -15,7 +15,7 @@ from pathlib import Path
 
 OUR_REPO = "https://github.com/emirhanok1/bright-turkey-active-learning.git"
 OUR_REF = "main"  # the resolved commit is logged below
-WORK = Path("/kaggle/working/f2")
+WORK = Path("__WORK__")
 CODE = Path("/tmp/f2_code")
 WORK.mkdir(parents=True, exist_ok=True)
 
@@ -79,7 +79,7 @@ PILOT = [
 5. İki T4'te iki koşunun aynı anda çalışmasını tek koşuyla karşılaştırır.
 
 Sonuçlar `/kaggle/working/f2/` altında: `f2_results.json`, bina düzeyi tahminler, `resume_damageformer.pt`.""",
-    BOOTSTRAP,
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/f2"),
     CONTEXT + '''
 results = {"env": pilot.environment(ctx, {"our_commit": our_commit, "bright_commit": bright_commit})}
 pilot.save(results, ctx)
@@ -106,6 +106,27 @@ pilot.save(results, ctx)
 print(json.dumps({k: v for k, v in results.items() if k != "train_sweep"}, indent=2))''',
 ]
 
+DATA_PREP = [
+    """# F2 · Veri hazırlama (BRIGHT v2.4: Türkiye + Noto)
+
+**Kaggle'da nasıl çalıştırılır:** Accelerator **None** (CPU yeter, GPU kotası harcamaz), **Internet açık**, `GITHUB_TOKEN` Secret'ı bağlı. **Save Version → Save & Run All (Commit)**.
+
+**Ne yapar** (`src/bright_al/dataset.py`):
+1. Etiket zip'lerini indirir, MD5'lerini Zenodo v2.4 ile karşılaştırır, Türkiye ve Noto dosyalarını çıkarır.
+2. Optik ve SAR görüntülerin yalnız Türkiye ve Noto karolarını Hugging Face aynasından aralıklı okumayla çeker; her dosyanın boyut ve CRC32'sini Zenodo v2.4 arşiv dizinine karşı doğrular.
+3. Dört hazır modeli (Türkiye ve Noto için DamageFormer ve U-Net, zero-shot) Zenodo 15349462'den indirir, MD5'lerini doğrular.
+4. Bütün karoları açıp biçimini kontrol eder, beklenen sayılarla karşılaştırır, `provenance.json` yazar.
+
+**Bitince:** Output sekmesi → **Create Dataset** → Private.""",
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/bright"),
+    '''from bright_al.dataset import DatasetSpec, build
+
+spec = DatasetSpec(expected_tiles={"turkey-earthquake": 1114, "noto-earthquake": 79},
+                   expected_labels={"turkey-earthquake": 1001, "noto-earthquake": 70})
+log = build(spec, WORK, Path("/tmp/bright_cache"), provenance_extra={"our_commit": our_commit})
+print(json.dumps(log, indent=2))''',
+]
+
 RESUME = [
     """# F2 · Kaldığı yerden devam testi
 
@@ -116,7 +137,7 @@ Pilot notebook'un yazdığı checkpoint'ten eğitime başka bir Kaggle çalışt
 - **Add Input** → `bright-v24-turkey-noto` veri seti **ve** pilot notebook'un çıktısı (Notebook Output Files).
 - `GITHUB_TOKEN` Secret'ı bağlı olsun.
 - **Save & Run All (Commit)**.""",
-    BOOTSTRAP,
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/f2"),
     CONTEXT + '''
 state = next(Path("/kaggle/input").rglob("resume_damageformer.pt"))
 report = pilot.resume_report(ctx, state)
@@ -134,5 +155,6 @@ def write(name: str, cells: list[str]) -> None:
 
 
 if __name__ == "__main__":
+    write("f2_data_prep", DATA_PREP)
     write("f2_pilot", PILOT)
     write("f2_resume_check", RESUME)

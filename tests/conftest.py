@@ -1,6 +1,9 @@
-"""Shared test helpers: a fixed-output model and synthetic BRIGHT tiles."""
+"""Shared test helpers: a fixed-output model, synthetic BRIGHT tiles and a local HTTP server with ranges."""
 import json
 import os
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +15,37 @@ from torch import nn
 BRIGHT_ROOT = os.environ.get("BRIGHT_ROOT")
 needs_bright = pytest.mark.skipif(not (BRIGHT_ROOT and Path(BRIGHT_ROOT, "bda_benchmark").exists()),
                                   reason="set BRIGHT_ROOT to a BRIGHT checkout")
+
+
+class RangeHandler(SimpleHTTPRequestHandler):
+    """Static files with single-range support, enough for HTTP range reads."""
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        rng = self.headers.get("Range")
+        if not rng:
+            return super().do_GET()
+        data = Path(self.translate_path(self.path)).read_bytes()
+        start, end = (int(x) for x in rng.removeprefix("bytes=").split("-"))
+        body = data[start:end + 1]
+        self.send_response(206)
+        self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+@pytest.fixture
+def server(tmp_path):
+    """Serves tmp_path/www over HTTP; yields (root directory, base URL)."""
+    root = tmp_path / "www"
+    root.mkdir()
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), partial(RangeHandler, directory=str(root)))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield root, f"http://127.0.0.1:{httpd.server_address[1]}"
+    httpd.shutdown()
 
 
 class FixedModel(nn.Module):
