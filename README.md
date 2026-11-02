@@ -1,20 +1,21 @@
-# Optik ve SAR ile Deprem Sonrası Bina Hasar Tespiti: 2023 Türkiye Depreminde Az Etiketle Uyarlama
+# Post-Earthquake Building Damage Mapping from Optical and SAR: Adapting with Few Labels to the 2023 Türkiye Earthquake
 
-Afet öncesi çok yüksek çözünürlüklü optik ve afet sonrası SAR görüntülerinden bina düzeyinde hasar sınıflandırması (hasarsız / hasarlı / yıkılmış). Proje üç soruyu inceliyor:
+Building-level damage classification (intact / damaged / destroyed) from pre-event very-high-resolution optical and post-event SAR imagery. The project studies three questions:
 
-1. **Aktif öğrenme:** Aynı bina etiket bütçesinde, hangi binaların etiketleneceğini akıllıca seçmek (belirsizlik, çeşitlilik), rastgele seçime göre yıkılmış binaları daha iyi yakalatır mı?
-2. **Kaynak afet türü:** Modeli deprem, deprem dışı ya da tüm afetlerle önceden eğitmek Türkiye'ye aktarımı nasıl etkiler?
-3. **Optik yokluğu:** Afet öncesi optik görüntü yokken yalnız SAR ile ne kadar başarı korunur?
+1. **Active learning:** With the same building label budget, does choosing which buildings to label (uncertainty, diversity) find destroyed buildings better than random selection?
+2. **Source disaster type:** How does pre-training on earthquakes, non-earthquake disasters or all events affect transfer to Türkiye?
+3. **Missing optical:** How much performance survives with SAR only when no pre-event optical image exists?
 
-Veri: [BRIGHT](https://doi.org/10.5194/essd-17-6217-2025) (Chen vd., 2025). Değerlendirme, Türkiye içinde coğrafi olarak ayrılmış sabit test bloklarında yapılır.
+Data: [BRIGHT](https://doi.org/10.5194/essd-17-6217-2025) (Chen et al., 2025). Evaluation uses fixed, geographically separated test blocks within Türkiye.
 
-## Belgeler
-- [Yol haritası](docs/ROADMAP.md)
-- [İlerleme](docs/ILERLEME.md)
-- [Kararlar](docs/kararlar/)
+## Documents
+- [Roadmap](docs/ROADMAP.md)
+- [Progress](docs/PROGRESS.md)
+- [Decisions](docs/decisions/)
+- [Data summary](docs/data_summary.md)
 
-## Veri ve lisans
-Görüntü ve etiketler bu depoda yer almaz. BRIGHT'ta optik görüntüler ve etiketler CC BY-NC 4.0, SAR görüntüleri CC BY 4.0 lisanslıdır. Çalışma ticari olmayan akademik bir çalışmadır.
+## Data and license
+Images and labels are not stored in this repository. In BRIGHT, optical images and labels are licensed CC BY-NC 4.0 and SAR images CC BY 4.0. This is a non-commercial academic study.
 
-## Durum
-Planlama aşamasında. Bitirme projesi ve TÜBİTAK 2209-A başvurusu kapsamında yürütülmektedir.
+## Status
+Planning and pilot stage. Carried out as a graduation project and a TÜBİTAK 2209-A application.
