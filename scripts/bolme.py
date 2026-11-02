@@ -46,7 +46,7 @@ COLORS = {"aday": "#2a78d6", "test": "#eb6834", "tampon": "#0b0b0b", "cizgi": "#
 
 
 def assign_blocks(tiles):
-    """Karoyu en yakın şehre, şehir ızgarasındaki yerine (gx, gy) ve 4x4 karoluk bloğa atar."""
+    """Karoyu en yakın şehre, şehir ızgarasındaki yerine (gx, gy) ve BLOCK_TILES x BLOCK_TILES karoluk bloğa atar."""
     cx, cy = (tiles.x_min + tiles.x_max) / 2, (tiles.y_min + tiles.y_max) / 2
     centers = np.array([(e, n) for _, e, n in CITIES.values()])
     d = np.hypot(cx.to_numpy()[:, None] - centers[:, 0], cy.to_numpy()[:, None] - centers[:, 1])

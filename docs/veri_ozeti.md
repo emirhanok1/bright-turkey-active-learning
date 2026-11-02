@@ -154,7 +154,10 @@ SHA-256 özeti `splits/split_manifest.sha256` dosyasında: `22651d3e5ab57ae5b510
   - 4×4 karoluk bloklarla yıkılmış içeren test bloğu sayısı 15–16'da, yani sınırda kalıyordu.
   - 3×3 blokla bu sayı 23 ve ilk tohum yetiyor; bölme koşul aranarak seçilmiş bir çekiliş olmuyor.
   - Test karolarına komşu bütün karoları dışlayan bir tampon, 4×4 bloklu denemede havuzdan yaklaşık 25 bin binayı ve 400'den fazla yıkılmışı atıyordu. 100 m'lik tampon 8.404 binayı ve 122 yıkılmışı atıyor. Bu mesafe, büyük binaların boyunu rahatça aşıyor (p99 alanı 1.218 m², yaklaşık 35 m × 35 m).
-- **Bitişik test blokları bağımsız değil.** Örneğin Kahramanmaraş'ta dört test bloğu alt alta duruyor; blok bootstrap güven aralığını olduğundan dar gösterebilir. F3 için öneri: 2×2 blok birleştirilerek (≈2 km) bootstrap'ın duyarlılık analizi olarak tekrarlanması.
+- **Bitişik test blokları bağımsız değil.**
+  - Örneğin Kahramanmaraş'taki dört test bloğu kenardan ya da köşeden birbirine değiyor.
+  - Testteki 450 yıkılmışın %40'ı iki blokta: `malatya_0301`'de 93, `kahramanmaras_0202`'de 87.
+  - Blok bootstrap bu yüzden güven aralığını olduğundan dar gösterebilir. F3'te 2×2 blok birleştirilerek (≈2 km) bootstrap duyarlılık analizi olarak tekrarlanır (ROADMAP F3).
 - **Gaziantep'te hasar yok denecek kadar az.** Aday havuzunun %19,3'ü Gaziantep'te. Rastgele seçim bütçenin yaklaşık beşte birini bu binalara harcar. Bu, gerçek bir afet alanının yapısı olduğu için veri ayıklanmadı. 34 test bloğunun 11'inde yıkılmış bina yok.
 - **Bölünmüş binalar** iki ayrı örnek sayıldığından, bir binanın iki parçası iki ayrı sorgu gerektirir. Durum bütün kollar için aynı.
 

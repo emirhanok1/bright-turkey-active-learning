@@ -264,6 +264,7 @@ Takvim 1 Kasım'da sıkıştırıldı; güncel tarihler aşağıda ve `ILERLEME.
 ### F3 · Deney protokolü (2–3 Kasım)
 `docs/DENEY_PROTOKOLU.md` yazılır:
 - Bölüm 3'teki açık kararların hepsi sayıyla kesinleşir: tur başına eğitim miktarı kuralı, hibrit tetik eşikleri, k-center katmanı, dropout olasılığı p.
+- **Blok bootstrap duyarlılık analizi:** Test blokları 2×2 birleştirilerek (≈2 km) bootstrap tekrarlanır. Gerekçe (F1): bazı test blokları bitişik, testteki 450 yıkılmışın %40'ı da iki blokta.
 - **Tam koşu matrisi, tek tablo:** her deney, kol, tohum ve tur. Her biri için eğitim adımı, havuz tahmin geçişi ve checkpoint yükü. RQ2'nin tam eğitimleri ve RQ3 koşulları da dahil.
 - **GPU saati tahmini:** asgari plan ve her genişletme için ayrı ayrı, %30 ek payla.
 
