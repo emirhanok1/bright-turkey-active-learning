@@ -1,0 +1,138 @@
+"""Generates the thin Kaggle notebooks from one shared bootstrap cell. Run: python notebooks/build_notebooks.py
+
+Logic lives in src/bright_al (unit-tested); notebooks only fetch the code and call it.
+"""
+from pathlib import Path
+
+import nbformat as nbf
+
+HERE = Path(__file__).resolve().parent
+META = {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
+        "language_info": {"name": "python"}}
+
+BOOTSTRAP = '''import base64, json, os, shutil, subprocess, sys, time
+from pathlib import Path
+
+OUR_REPO = "https://github.com/emirhanok1/bright-turkey-active-learning.git"
+OUR_REF = "main"  # the resolved commit is logged below
+WORK = Path("/kaggle/working/f2")
+CODE = Path("/tmp/f2_code")
+WORK.mkdir(parents=True, exist_ok=True)
+
+
+def run(cmd: list, secrets: tuple = ()) -> str:
+    """Run a command; never echo it, and redact secrets from any error output."""
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode:
+        msg = p.stdout + p.stderr
+        for s in secrets:
+            msg = msg.replace(s, "***")
+        raise RuntimeError(msg[-2000:])
+    return p.stdout.strip()
+
+
+def fetch(url: str, ref: str, dest: Path, token: str = "") -> str:
+    """Shallow checkout of one ref (branch or commit) and its resolved commit id."""
+    shutil.rmtree(dest, ignore_errors=True)
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode() if token else ""
+    auth = ["-c", f"http.extraHeader=Authorization: Basic {basic}"] if token else []
+    run(["git", "init", "-q", str(dest)])
+    run(["git", "-C", str(dest), *auth, "fetch", "-q", "--depth", "1", url, ref], secrets=(token, basic) if token else ())
+    run(["git", "-C", str(dest), "checkout", "-q", "FETCH_HEAD"])
+    return run(["git", "-C", str(dest), "rev-parse", "HEAD"])
+
+
+from kaggle_secrets import UserSecretsClient
+token = UserSecretsClient().get_secret("GITHUB_TOKEN")
+our_commit = fetch(OUR_REPO, OUR_REF, CODE / "ours", token)
+del token
+sys.path.insert(0, str(CODE / "ours" / "src"))
+from bright_al.models import BRIGHT_COMMIT, BRIGHT_REPO
+bright_commit = fetch(BRIGHT_REPO, BRIGHT_COMMIT, CODE / "BRIGHT")
+assert bright_commit == BRIGHT_COMMIT
+BRIGHT_ROOT = CODE / "BRIGHT"
+print("our commit:", our_commit, "| BRIGHT commit:", bright_commit)'''
+
+CONTEXT = '''import torch
+from bright_al import pilot
+from bright_al.splits import SplitManifest
+
+assert torch.cuda.is_available(), "select the GPU T4 x2 accelerator"
+ctx = pilot.PilotContext(data=pilot.find_data_root(), bright_root=BRIGHT_ROOT,
+                         manifest=SplitManifest.load(CODE / "ours" / "splits" / "split_manifest.csv"),  # hash-checked
+                         out=WORK, device=torch.device("cuda:0"))'''
+
+PILOT = [
+    """# F2 · Hesaplama pilotu
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → Your Datasets → `bright-v24-turkey-noto`.
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**.
+
+**Ne yapar:**
+1. Kodumuzu (repo, `main`) ve BRIGHT'ı (sabit commit) çeker, commit'leri kayda geçirir. Bölme manifestini SHA-256 ile doğrular.
+2. DamageFormer ve U-Net zero-shot modellerini Türkiye'nin 1.114 karosunda makalenin protokolüyle çalıştırır (tam karo, TTA yok, arka plan dahil 4 sınıflı mIoU) ve makaleyle (37,20 / 37,82) karşılaştırır. Bizim test bölmemizde bina düzeyi metrikleri hesaplar. 100 havuz karosunda karışık hassasiyetli tahminin hızını ve fp32 ile uyumunu ölçer.
+3. Eğitim adımı süresini ve en yüksek belleği ölçer: crop 640; batch 16/8/4; fp32 ve fp16.
+4. Kaldığı yerden devam için tam checkpoint yazar, kaydetme ve yükleme sürelerini ölçer.
+5. İki T4'te iki koşunun aynı anda çalışmasını tek koşuyla karşılaştırır.
+
+Sonuçlar `/kaggle/working/f2/` altında: `f2_results.json`, bina düzeyi tahminler, `resume_damageformer.pt`.""",
+    BOOTSTRAP,
+    CONTEXT + '''
+results = {"env": pilot.environment(ctx, {"our_commit": our_commit, "bright_commit": bright_commit})}
+pilot.save(results, ctx)
+print(json.dumps(results["env"], indent=2))''',
+    '''turkey = ctx.store.tile_ids("turkey-earthquake")
+assert len(turkey) == 1114
+for arch in ("damageformer", "unet"):
+    model = pilot.load_zero_shot(ctx, arch)  # strict state_dict load
+    results[f"zeroshot_{arch}"] = r = pilot.zero_shot_report(ctx, model, arch, turkey, workers=max(1, os.cpu_count() - 1))
+    del model
+    torch.cuda.empty_cache()
+    pilot.save(results, ctx)
+    print(f"{arch}: mIoU {r['miou_all_tiles']} (paper {r['paper_miou']}), test destroyed recall "
+          f"{r['building_test']['recall_destroyed']:.3f}, {r['seconds_per_tile_mean']} s/tile")''',
+    '''results["train_sweep"] = pilot.train_sweep(ctx)
+results["best_damageformer"] = pilot.best_setting(results["train_sweep"])
+results["checkpoint"] = pilot.checkpoint_report(ctx, results["best_damageformer"])
+torch.cuda.empty_cache()
+pilot.save(results, ctx)
+print(json.dumps({k: results[k] for k in ("best_damageformer", "checkpoint")}, indent=2))''',
+    '''results["two_gpus"] = pilot.two_gpu_report(ctx, results["best_damageformer"], CODE / "ours" / "src")
+results["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+pilot.save(results, ctx)
+print(json.dumps({k: v for k, v in results.items() if k != "train_sweep"}, indent=2))''',
+]
+
+RESUME = [
+    """# F2 · Kaldığı yerden devam testi
+
+Pilot notebook'un yazdığı checkpoint'ten eğitime başka bir Kaggle çalıştırmasında devam edilebildiğini doğrular.
+
+**Kaggle'da:**
+- Accelerator **GPU T4 x2**, Internet açık.
+- **Add Input** → `bright-v24-turkey-noto` veri seti **ve** pilot notebook'un çıktısı (Notebook Output Files).
+- `GITHUB_TOKEN` Secret'ı bağlı olsun.
+- **Save & Run All (Commit)**.""",
+    BOOTSTRAP,
+    CONTEXT + '''
+state = next(Path("/kaggle/input").rglob("resume_damageformer.pt"))
+report = pilot.resume_report(ctx, state)
+pilot.save(report, ctx, "resume_check.json")
+print(json.dumps(report, indent=2))
+assert report["ok"], "resume check failed"''',
+]
+
+
+def write(name: str, cells: list[str]) -> None:
+    nb = nbf.v4.new_notebook(metadata=META, cells=[nbf.v4.new_markdown_cell(cells[0])]
+                             + [nbf.v4.new_code_cell(c) for c in cells[1:]])
+    nbf.write(nb, HERE / f"{name}.ipynb")
+    print("wrote", name)
+
+
+if __name__ == "__main__":
+    write("f2_pilot", PILOT)
+    write("f2_resume_check", RESUME)

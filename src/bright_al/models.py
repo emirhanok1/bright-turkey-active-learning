@@ -1,0 +1,91 @@
+"""Damage models from the pinned BRIGHT code base behind one interface, plus BRIGHT's training loss."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+from types import ModuleType
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+BRIGHT_REPO = "https://github.com/ChenHongruixuan/BRIGHT.git"
+BRIGHT_COMMIT = "59269142f3a3550320513e362692732f46486985"
+N_CLASSES = 4
+IGNORE = 255
+
+
+def _load_module(path: Path, name: str) -> ModuleType:
+    """Import a BRIGHT source file by path, without touching sys.path."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class DamageNet(nn.Module):
+    """forward(pre, post) -> {"dam": (B, 4, H, W) logits[, "loc": (B, 2, H, W) logits]}."""
+
+    def __init__(self, net: nn.Module):
+        super().__init__()
+        self.net = net
+
+
+class DamageFormerNet(DamageNet):
+    def forward(self, pre: torch.Tensor, post: torch.Tensor) -> dict:
+        loc, dam = self.net(pre, post)
+        return {"loc": loc, "dam": dam}
+
+
+class UNetNet(DamageNet):
+    def forward(self, pre: torch.Tensor, post: torch.Tensor) -> dict:
+        return {"dam": self.net(torch.cat([pre, post], dim=1))}
+
+
+def _damageformer(model_dir: Path) -> DamageNet:
+    import torchvision
+
+    module = _load_module(model_dir / "DamageFormer.py", "bright_damageformer")
+    # BRIGHT passes the weights enum class, which torchvision treats as legacy pretrained=True and downloads
+    # ImageNet weights. A strict checkpoint load overwrites every weight anyway, so build without them.
+    module.swin_t = lambda *args, **kwargs: torchvision.models.swin_t(weights=None)
+    return DamageFormerNet(module.DamageFormer())
+
+
+def _unet(model_dir: Path) -> DamageNet:
+    module = _load_module(model_dir / "UNet.py", "bright_unet")
+    return UNetNet(module.UNet(in_channels=6, num_classes=N_CLASSES))
+
+
+BUILDERS = {"damageformer": _damageformer, "unet": _unet}
+
+
+def build(arch: str, bright_root: str | Path) -> DamageNet:
+    return BUILDERS[arch](Path(bright_root) / "bda_benchmark" / "model")
+
+
+def load_checkpoint(model: DamageNet, path: str | Path) -> None:
+    """Load a BRIGHT state_dict strictly: every key and shape must match."""
+    model.net.load_state_dict(torch.load(path, map_location="cpu", weights_only=True), strict=True)
+
+
+class BrightLoss:
+    """BRIGHT recipe: CE + 0.75 Lovasz on damage, CE + 0.5 Lovasz on localisation; 255 ignored everywhere.
+
+    BRIGHT omits ignore_index on the damage CE because its labels never contain 255; our masked labels do.
+    """
+
+    def __init__(self, bright_root: str | Path):
+        self.lovasz = _load_module(Path(bright_root) / "bda_benchmark" / "util_func" / "lovasz_loss.py",
+                                   "bright_lovasz").lovasz_softmax
+
+    def __call__(self, out: dict, dam_target: torch.Tensor) -> torch.Tensor:
+        dam = out["dam"].float()  # losses in fp32 even under autocast
+        loss = F.cross_entropy(dam, dam_target, ignore_index=IGNORE) \
+            + 0.75 * self.lovasz(F.softmax(dam, dim=1), dam_target, ignore=IGNORE)
+        if "loc" in out:
+            loc_target = torch.where(dam_target == IGNORE, dam_target, (dam_target > 0).long())
+            loc = out["loc"].float()
+            loss = loss + F.cross_entropy(loc, loc_target, ignore_index=IGNORE) \
+                + 0.5 * self.lovasz(F.softmax(loc, dim=1), loc_target, ignore=IGNORE)
+        return loss

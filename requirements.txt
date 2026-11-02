@@ -1,0 +1,10 @@
+# Tested locally (Python 3.11, CPU) and on Kaggle (Python 3.13, torch 2.11, T4); exact Kaggle versions are logged per run.
+numpy>=2.2
+pandas>=2.2
+pillow>=11.0
+torch>=2.6          # torch.load defaults to weights_only=True from 2.6 on
+torchvision>=0.21   # DamageFormer's Swin-T encoders
+requests>=2.31      # data preparation (HTTP range reads)
+matplotlib>=3.8     # scripts/make_split.py block map
+nbformat>=5.9       # notebooks/build_notebooks.py
+pytest>=8.0
