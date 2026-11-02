@@ -1,31 +1,31 @@
-# 002 · Label budget, validation and masking
+# 002 · Etiket bütçesi, doğrulama ve maskeleme
 
-**Date:** 29 October 2026
+**Tarih:** 29 Ekim 2026
 
-## Context
-Reviewing the plan revealed three ambiguities:
-- The rule "the budget denominator is the candidate pool" contradicted the rule "validation labels also count against the budget".
-- It was undefined which pixels enter the loss when a building is selected.
-- The statistical decision language ("accept/reject") and the adequacy criteria were vague.
+## Bağlam
+Plan gözden geçirilirken üç belirsizlik ortaya çıktı:
+- "Bütçenin paydası aday havuzudur" kuralı ile "doğrulama etiketleri de bütçeden sayılır" kuralı birbiriyle çelişiyordu.
+- Bir bina seçildiğinde kayba hangi piksellerin gireceği tanımlı değildi.
+- İstatistiksel karar dili ("kabul/ret") ve yeterlilik ölçütleri belirsizdi.
 
-## Decision
-- **No separate validation set in Türkiye.** Türkiye labels are used in only two places: query labels revealed by active learning, and the test.
-  - Design decisions are made on validation data of events outside Türkiye: aggregation to buildings, background mask, training amount rule.
-  - No early stopping or checkpoint selection within a round; the last weights are used.
-  - As a result, the total labelling cost equals the query budget.
-- **Training mask:**
-  - pixels of revealed buildings → the building's class
-  - pixels of unrevealed buildings → ignored
-  - outside footprints → background
-- **Building prediction:** normalised probabilities of the three non-background classes are averaged inside the footprint.
-- **Statistics** (decision rule replaced by 003): the primary comparison is the difference (strategy − random) in destroyed recall at 5%.
-  - Seed variability is reported separately.
-  - Test uncertainty is computed with a block bootstrap; the unit is the test block.
-  - Holm correction is applied.
-  - Results are reported as "supported / not supported", with effect size and confidence interval.
-- **Adequacy targets:** at least 300 destroyed buildings in test, at least 15 independent blocks, at least 2 cities.
-- **Scope:** RQ1 is the single primary objective. A minimum completable plan and ordered extensions are defined.
+## Karar
+- **Türkiye'de ayrı doğrulama seti yok.** Türkiye etiketleri yalnız iki yerde kullanılır: aktif öğrenmenin açtığı sorgu etiketleri ve test.
+  - Tasarım kararları Türkiye dışı olayların doğrulama verisinde verilir: bina düzeyine aktarım, arka plan maskesi, eğitim miktarı kuralı.
+  - Tur içinde erken durdurma ve checkpoint seçimi yok; son ağırlıklar kullanılır.
+  - Sonuç olarak toplam etiketleme maliyeti, sorgu bütçesine eşittir.
+- **Eğitim maskesi:**
+  - etiketi açılmış bina pikselleri → binanın sınıfı
+  - etiketi açılmamış bina pikselleri → yok sayılır
+  - ayak izi dışı → arka plan
+- **Bina tahmini:** Arka plan dışındaki üç sınıfın normalize olasılıkları ayak izi içinde ortalanır.
+- **İstatistik** (karar kuralı 003 ile değiştirildi): Birincil karşılaştırma, %5'te (strateji − rastgele) yıkılmış recall farkıdır.
+  - Tohum değişkenliği ayrı raporlanır.
+  - Test belirsizliği blok bootstrap ile hesaplanır; birim test bloğudur.
+  - Holm düzeltmesi uygulanır.
+  - Sonuç "desteklendi / desteklenmedi" diliyle, etki büyüklüğü ve güven aralığıyla verilir.
+- **Yeterlilik hedefleri:** Testte en az 300 yıkılmış bina, en az 15 bağımsız blok, en az 2 şehir.
+- **Kapsam:** RQ1 tek birincil hedef. Asgari tamamlanabilir plan ve sıralı genişletmeler tanımlandı.
 
-## Rationale
-- **Validation:** A validation set in Türkiye would have to be larger than the 5% query budget to hold a meaningful number of destroyed buildings, which would weaken the "few labels" claim. Deciding on data outside Türkiye mirrors the real situation in a new disaster and affects all arms equally.
-- **Masking:** Pre-event building footprints are known in a real disaster too, so background information does not count against the label budget.
+## Gerekçe
+- **Doğrulama:** Türkiye'de doğrulama seti olsaydı, yıkılmış bina sayısının anlamlı olması için %5'lik sorgu bütçesinden büyük olması gerekirdi. Bu da "az etiket" iddiasını zayıflatırdı. Türkiye dışı verilerle karar vermek yeni bir afetteki gerçek durumu yansıtır ve bütün kolları eşit etkiler.
+- **Maskeleme:** Afet öncesi bina ayak izleri gerçek bir afette de bilinir. Bu yüzden arka plan bilgisi etiket bütçesine sayılmaz.

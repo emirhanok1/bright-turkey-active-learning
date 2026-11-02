@@ -1,54 +1,54 @@
-# Progress
+# İlerleme
 
-| Phase | Status | Dates | Note |
+| Faz | Durum | Tarih | Not |
 |---|---|---|---|
-| F0 Preparation | In progress | 27 Oct – 2 Nov | Repo and roadmap ready. Kaggle phone verified (GPU quota 30 h/week); application documents downloaded. Remaining: ARBİS |
-| F1 Data pilot | Done (approved) | 1 Nov | Numbers verified; split, manifest and map ready (`data_summary.md`) |
-| F2 Compute pilot | In progress | 2–3 Nov | The principal investigator runs the notebooks on Kaggle |
-| F3 Experiment protocol | Pending | 2–3 Nov | |
-| F4 Project management | Pending | 4–5 Nov | |
-| F5 Form texts | Pending | 3–5 Nov | Part 1 to the advisor on the evening of 3 Nov, part 2 on the evening of 5 Nov |
-| F6 Revision and quality control | Pending | 6–8 Nov | Source verification table to the advisor |
-| F7 TYBS | Pending | 9–10 Nov | Deadline 11 Nov 17:30 (including advisor approval) |
-| F8 E-signature | Pending | 16–23 Nov | |
+| F0 Hazırlık | Devam ediyor | 27 Eki – 2 Kas | Repo ve yol haritası hazır. Kaggle telefonu doğrulandı (GPU kotası 30 saat/hafta), başvuru belgeleri indirildi. Kalan: ARBİS |
+| F1 Veri pilotu | Bitti (onaylandı) | 1 Kas | Sayılar doğrulandı; bölme, manifest ve harita hazır (`data_summary.md`) |
+| F2 Hesaplama pilotu | Devam ediyor | 2–3 Kas | Notebook'u yürütücü Kaggle'da çalıştırır |
+| F3 Deney protokolü | Bekliyor | 2–3 Kas | |
+| F4 Proje yönetimi | Bekliyor | 4–5 Kas | |
+| F5 Form metinleri | Bekliyor | 3–5 Kas | 1. parça 3 Kas akşamı, 2. parça 5 Kas akşamı danışmana |
+| F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
+| F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
+| F8 E-imza | Bekliyor | 16–23 Kas | |
 
-## Log
-- **29 Oct 2026:** Repo created. Roadmap and scope decision (001) written.
-- **29 Oct 2026:** Four risk measures added to the plan:
-  - RQ2 exploratory
-  - cut order if GPU time runs short
-  - test blocks stratified by destroyed share
-  - trigger for the hybrid arm
-- **29 Oct 2026:** Plan rewritten after an external review (decision 002):
-  - RQ1 as the single primary objective
-  - minimum plan and ordered extensions
-  - no validation set in Türkiye
-  - training mask rule
-  - statistics and adequacy criteria
-  - RQ2/RQ3 condition tables
-  - full run matrix requirement
-- **29 Oct 2026:** Review corrections (decision 003):
-  - statistical decision rule corrected
-  - option of fine-tuning mixed with source data added
-  - Noto set as the proxy target
-  - RQ2 became an additional analysis in the application
-  - main paper target became UBMK/ASYU
-  - Zenodo models and SİU dates verified
-- **29 Oct 2026:** Technical start-up and novelty research verified at source (decision 004):
-  - Noto labels are public; usable as a proxy target
-  - Zenodo record of the instance labels found
-  - Kaggle limits taken from the official docs
-  - run log and resume rules added to P0
-  - active learning risk raised, close-work risk added
-- **30 Oct 2026:** Advisor's notes:
-  - the application documents are downloaded from the TÜBİTAK page and filled in
-  - the draft is not left to the last day; the advisor reads it and asks for revisions
-  - zero tolerance for fabricated references
-- **1 Nov 2026:** Schedule compressed. The form goes to the advisor in two parts: 3 November and 5 November.
-- **1 Nov 2026:** F1 data pilot (`data_summary.md`):
-  - Türkiye numbers verified: 1,001 tiles, 119,714 buildings. The 113 missing tiles are the 2026 competition's holdout list.
-  - Class codes fixed: 0 background, 1 intact, 2 damaged, 3 destroyed.
-  - Rules for the building unit, overlaps and small buildings written.
-  - Split built: 3×3-tile blocks, 100 m buffer, N_P = 84,668. Test holds 450 destroyed buildings, 23 blocks with destroyed buildings, 7 cities.
-- **2 Nov 2026:** Repo switched to English names: folders, files, scripts, CSV columns and commits. The split manifest got English column names; the tile assignment is unchanged (verified value by value), its SHA-256 changed.
-- **2 Nov 2026:** Kaggle retired the P100 on 15 September 2026; compute plans use T4×2 only.
+## Günlük
+- **29 Eki 2026:** Repo açıldı. Yol haritası ve kapsam kararı (001) yazıldı.
+- **29 Eki 2026:** Dört risk önlemi plana işlendi:
+  - RQ2 keşif amaçlı
+  - GPU yetmezse kesme sırası
+  - yıkılmış oranına göre tabakalı test blokları
+  - hibrit kolun tetiği
+- **29 Eki 2026:** Plan dış gözden geçirmeye göre yeniden yazıldı (karar 002):
+  - RQ1 tek birincil hedef
+  - asgari plan ve sıralı genişletmeler
+  - Türkiye'de doğrulama seti yok
+  - eğitim maskesi kuralı
+  - istatistik ve yeterlilik ölçütleri
+  - RQ2/RQ3 koşul tabloları
+  - tam koşu matrisi şartı
+- **29 Eki 2026:** Gözden geçirme düzeltmeleri (karar 003):
+  - istatistik karar kuralı düzeltildi
+  - kaynak karışık ince ayar seçeneği eklendi
+  - Noto vekil hedef olarak belirlendi
+  - RQ2 başvuruda ek analiz oldu
+  - ana bildiri hedefi UBMK/ASYU oldu
+  - Zenodo modelleri ve SİU tarihleri doğrulandı
+- **29 Eki 2026:** Teknik başlangıç ve yenilik araştırması kaynağından doğrulandı (karar 004):
+  - Noto etiketleri açık, vekil hedef kullanılabilir
+  - instance etiketlerinin Zenodo kaydı bulundu
+  - Kaggle sınırları resmî dokümandan alındı
+  - P0'a koşu kaydı ve kaldığı yerden devam kuralları eklendi
+  - aktif öğrenme riski yükseltildi, yakın çalışma riski eklendi
+- **30 Eki 2026:** Danışmanın notları:
+  - başvuru formu TÜBİTAK sayfasından indirilip doldurulacak
+  - taslak son güne bırakılmayacak; danışman okuyup revizyon verecek
+  - kaynakçada uydurma kaynağa sıfır tolerans
+- **1 Kas 2026:** Takvim sıkıştırıldı. Form iki parça halinde danışmana gidecek: 3 Kasım ve 5 Kasım.
+- **1 Kas 2026:** F1 veri pilotu (`data_summary.md`):
+  - Türkiye sayıları doğrulandı: 1.001 karo, 119.714 bina. Eksik 113 karo, 2026 yarışmasının holdout listesi.
+  - Sınıf kodları sabitlendi: 0 arka plan, 1 hasarsız, 2 hasarlı, 3 yıkılmış.
+  - Bina birimi, çakışma ve küçük bina kuralları yazıldı.
+  - Bölme kuruldu: 3×3 karoluk bloklar, 100 m tampon, N_P = 84.668. Testte 450 yıkılmış, yıkılmış içeren 23 blok, 7 yerleşim.
+- **2 Kas 2026:** Klasör, dosya, betik ve CSV sütun adları İngilizceye çevrildi; belgeler ve commit mesajları Türkçe kalıyor. Manifestin sütun adları İngilizce oldu; karo ataması değişmedi (değer değer doğrulandı), SHA-256 özeti değişti.
+- **2 Kas 2026:** Kaggle P100'ü 15 Eylül 2026'da emekliye ayırmış; hesaplama planları yalnız T4×2'ye göre.

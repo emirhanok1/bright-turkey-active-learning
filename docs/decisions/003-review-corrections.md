@@ -1,21 +1,21 @@
-# 003 · Review corrections
+# 003 · Gözden geçirme düzeltmeleri
 
-**Date:** 29 October 2026
+**Tarih:** 29 Ekim 2026
 
-## Context
-Plan v2 was reviewed again. Some facts were verified at source:
-- **Zenodo 15349462:** DamageFormer and U-Net models that never saw Türkiye or Noto exist.
-- **SİU 2027:** deadline 1 February 2027; at most 4 pages; Turkish only.
-- **Smart Transfer (Li et al., arXiv 2604.02627):** the paper really exists.
+## Bağlam
+Plan v2 yeniden incelendi. Bazı bilgiler kaynağından doğrulandı:
+- **Zenodo 15349462:** Türkiye ve Noto için, o olayları hiç görmemiş DamageFormer ve U-Net modelleri var.
+- **SİU 2027:** Son gün 1 Şubat 2027; en fazla 4 sayfa; yalnız Türkçe.
+- **Smart Transfer (Li vd., arXiv 2604.02627):** Makale gerçekten var.
 
-The review found two errors and three gaps.
+İncelemede iki hata ve üç açık bulundu.
 
-## Corrections
-1. **Statistical decision rule (error).**
-   - "Holm-corrected confidence interval" was inconsistent: Holm is defined for p-values. Confidence intervals are now computed at the 97.5% level with Bonferroni.
-   - The decision looked only at test uncertainty; seed uncertainty did not enter it. New rule: for H1, the lower bound of the confidence interval must be above zero and the difference must be positive in every seed.
-   - This item replaces the statistics decision in 002.
-2. **Forgetting source knowledge (gap).** Fine-tuning on few Türkiye labels only may damage the model's source knowledge and make it worse than the zero-shot model. An option of fine-tuning mixed with source-event tiles was added.
-3. **Cost of having no validation set in Türkiye (gap).** If the training amount rule is chosen badly, all arms degrade together. The rule and the fine-tuning data will therefore be chosen in P1 with the Noto earthquake as a "proxy target", using the ready model that never saw Noto under the same protocol; Türkiye test labels are never seen.
-4. **Compute cost of RQ2 (gap).** Every pool needs full training, which on a single T4 may exceed the weekly free quota. RQ2 is therefore not a separate work package in the application but an "additional analysis"; after F2 it will be shrunk or dropped.
-5. **Publication target (error).** SİU 2027 is Turkish and closes on 1 February; the main experiment of the minimum plan cannot be ready by then. The main target became UBMK/ASYU 2027. SİU is tried only if early results are ready.
+## Düzeltmeler
+1. **İstatistik karar kuralı (hata).**
+   - "Holm ile düzeltilmiş güven aralığı" ifadesi tutarsızdı. Holm, p-değerleri için tanımlı bir yöntemdir. Güven aralıkları artık Bonferroni ile %97,5 düzeyinde hesaplanacak.
+   - Karar yalnız test belirsizliğine bakıyordu; tohum belirsizliği karara girmiyordu. Yeni kural: H1 için hem güven aralığının alt sınırı sıfırın üstünde olmalı, hem de fark bütün tohumlarda pozitif olmalı.
+   - Bu madde 002'deki istatistik kararının yerine geçer.
+2. **Kaynak bilgisinin unutulması (açık).** Az etiketle yalnız Türkiye verisinde ince ayar, modelin kaynak bilgisini bozup sıfır örnekli modelden kötü sonuç vermesine yol açabilir. Kaynak olay karolarıyla karışık ince ayar seçeneği eklendi.
+3. **Türkiye'de doğrulama seti olmamasının bedeli (açık).** Eğitim miktarı kuralı yanlış seçilirse bütün kollar birlikte bozulur. Bu yüzden kural ve ince ayar verisi P1'de Noto depremi "vekil hedef" alınarak seçilecek. Noto'yu görmemiş hazır modelle aynı protokol uygulanacak; Türkiye test etiketleri hiç görülmeyecek.
+4. **RQ2'nin hesaplama maliyeti (açık).** Her havuz için tam eğitim gerekiyor. Tek T4'te bu, haftalık ücretsiz kotayı aşabilir. Bu yüzden RQ2 başvuruda ayrı bir iş paketi olmayacak, "ek analiz" olarak yazılacak. F2'den sonra küçültülecek ya da çıkarılacak.
+5. **Yayın hedefi (hata).** SİU 2027 Türkçe ve 1 Şubat'ta kapanıyor; asgari planın ana deneyi o tarihe yetişmez. Ana hedef UBMK/ASYU 2027 oldu. SİU yalnız erken sonuçlar yetişirse denenecek.
