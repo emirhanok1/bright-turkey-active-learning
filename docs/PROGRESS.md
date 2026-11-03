@@ -74,8 +74,9 @@
   - Asgari plan yaklaşık 67 kota saati (2,2 hafta); bütün genişletmelerle 249 saat (8,3 hafta).
 - **3 Kas 2026:** F3 onaylandı. Onaydan önceki taramada, 2 Kasım'daki karo okuma düzeltmesinin testi olmadığı görüldü; test eklendi (eski kodla düşüyor). F4 başladı.
 - **3 Kas 2026:** F4 proje yönetimi yazıldı (`project_management.md`):
-  - Takvim kararı: Formda bütün araştırma göreli aylarla (Ay 1–12) yazılır; projenin bitirme projesi olduğu ve Kasım 2026'da başladığı formun 5. bölümünde açıkça belirtilir.
+  - Takvim kararı: Formda bütün araştırma göreli aylarla (Ay 1–12) yazılır.
   - Beş iş paketi örtüşmeden 12 ayı dolduruyor; katkılar 15/15/40/20/10. En yoğun dönemde haftalık kotanın en fazla %28'i kullanılıyor.
-  - Risk tablosu iş paketlerine bağlandı (8 risk). F1–F2'de giderilen riskler çıkarıldı.
+  - Risk tablosu güncellendi (8 risk). F1–F2'de giderilen riskler çıkarıldı.
   - Bütçe 8.500 TL: bulut GPU aboneliği 4 ay (4.000 TL) ve 1 TB harici disk (4.500 TL). Fiyatlar 3 Kasım'da kaynağından görüldü; harcama 2027'de olacağı için fiyat payı eklendi.
   - Bütün sayılar GPU betiğiyle ve aritmetikle otomatik olarak karşılaştırıldı.
+- **3 Kas 2026:** Emirhan'ın düzeltmeleri: formda bitirme projesi notu olmayacak; risk tablosundaki iş paketi sütunu ve tutarlılık tablosu kaldırıldı. Aralık sonu hedefi ROADMAP Bölüm 10'a eklendi: P0 ve P1 biter, tek tohumla uçtan uca ilk eğri ve ilk statik harita.

@@ -319,9 +319,17 @@ Takip edilir.
 
 2209-A proje süresi sonuçların ilanından itibaren 12 aydır; ilan muhtemelen Mayıs 2027'de. Bitirme kapsamındaki çalışma Kasım 2026'da başlar.
 
-**F4 kararı (3 Kasım):** Formdaki çalışma takvimi bütün araştırmayı göreli aylarla (Ay 1–12) kapsar. Formun 5. bölümünde projenin aynı zamanda bitirme projesi olduğu ve çalışmaların Kasım 2026'da başladığı açıkça yazılır. Başvurudaki ön çalışma F1–F2 sonuçlarıdır. İş paketleri, aylar ve başarı ölçütleri `project_management.md`'de.
+**F4 kararı (3 Kasım):** Formdaki çalışma takvimi bütün araştırmayı göreli aylarla (Ay 1–12) kapsar. Başvurudaki ön çalışma F1–F2 sonuçlarıdır. İş paketleri, aylar ve başarı ölçütleri `project_management.md`'de.
 
-### P0 · Altyapı (Kasım – Aralık 2026) → İP1
+**Aralık sonu hedefi (Emirhan, 3 Kasım): proje elle tutulur hale gelir.** 31 Aralık 2026'ya kadar:
+1. P0 bitti: zincir tek komutla çalışıyor, testler geçiyor.
+2. P1 bitti: alt ve üst sınır (3 tohum) bizim test bölgemizde ölçüldü; Noto'da dört ayar donduruldu.
+3. P3'ün 1. adımı: tek tohumla üç kol, %1'den %5'e uçtan uca koştu. Bu bir ön eğridir; H1 kararı 3 tohumla (Ocak – Nisan) verilir.
+4. Test bölgesinin ilk statik haritası: gerçek sınıf, sıfır örnekli ve üst sınır modellerinin tahminleri.
+
+Kota: P1 31,5 + tek tohumun çekirdeği 11,9 ≈ 43 kota saati, yani Aralık'ta yaklaşık 1,5 haftalık kota. Darboğaz GPU değil, P0'ın kodu.
+
+### P0 · Altyapı (Kasım ortası – Aralık başı 2026) → İP1
 - Veri yükleyici, manifest ve eğitim maskesi üretimi (Bölüm 5)
 - Ölçüm modülü: bina düzeyi recall, precision, F1, karışıklık matrisi, mIoU, AULC. Elle hesaplanmış oyuncak örnekte doğrulanır.
 - İstatistik modülü: blok bootstrap, Bonferroni düzeltmeli güven aralıkları ve Bölüm 6'daki karar kuralı
@@ -334,7 +342,7 @@ Takip edilir.
 
 **Bitti:** Eğitim → tahmin → bina ölçümü → kayıt zinciri tek komutla çalışıyor. Ölçüm modülü oyuncak örnekte doğru.
 
-### P1 · Başlangıç çizgileri (Aralık 2026) → İP2
+### P1 · Başlangıç çizgileri (Aralık 2026, ilk yarı) → İP2
 - Alt sınır: sıfır örnekli model, bizim test bloklarımızda
 - Üst sınır: aday havuzunun tamamıyla ince ayar
 - Bina düzeyine aktarım yöntemi ve arka plan maskesi kararı: Türkiye dışı olayların doğrulama verisinde verilir ve dondurulur
@@ -345,7 +353,7 @@ Takip edilir.
 ### P2 · Kaynak havuzları, keşif (genişletme 5) → İP4 (ek analiz)
 Bölüm 7'deki tasarım. **Bitti:** Havuz farkları ve havuz özellikleri tablosu raporlandı.
 
-### P3 · Aktif öğrenme, ana deney (Ocak – Nisan 2027) → İP3
+### P3 · Aktif öğrenme, ana deney (1. adım Aralık 2026; asıl deney Ocak – Nisan 2027) → İP3
 1. Bir tohumla bütün döngüyü uçtan uca çalıştır, hataları ayıkla.
 2. Asgari planı tamamla: 3 strateji × 3 tohum, %1 → %5.
 3. Genişletmeleri Bölüm 2'deki sırayla ekle.
@@ -358,7 +366,7 @@ Oturum düşmesine karşı her turun checkpoint'i ve sonucu hemen kaydedilir; d�
 ### P4 · Optik yokluğu (genişletme 3 ve 7) → İP4
 Bölüm 7'deki dört koşul. **Bitti:** Her koşul ayrı satırda; eğitim girdisi, test girdisi ve başlangıç ağırlığıyla raporlandı.
 
-### P5 · Hasar haritası prototipi (Mayıs – Haziran 2027) → İP5
+### P5 · Hasar haritası prototipi (ilk statik harita Aralık 2026; son hali Mayıs – Haziran 2027) → İP5
 - Test bloklarındaki binalar GeoJSON olarak dışa aktarılır: gerçek sınıf, tahmin, belirsizlik.
 - MapLibre ile tek sayfalık harita, Vercel'de yayın. Yalnız test bölgesi gösterilir; lisans atıfları eksiksiz.
 
@@ -370,7 +378,7 @@ Bölüm 7'deki dört koşul. **Bitti:** Her koşul ayrı satırda; eğitim girdi
 
 ## 11. Riskler ve B planları
 
-F4'te iş paketlerine bağlanarak güncellendi. Güncel tablo ve çıkarılan riskler `project_management.md` Bölüm 2'de.
+F4'te güncellendi. Güncel tablo ve çıkarılan riskler `project_management.md` Bölüm 2'de.
 
 ---
 

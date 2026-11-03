@@ -7,7 +7,6 @@ Kaynaklar: 2209-A Çağrı Duyurusu (ÇD) ve Başvuru İçeriği Bilgi Notu (BN)
 ## 0. Kararlar (3 Kasım, Emirhan)
 1. **Takvim çerçevesi:** Proje süresi sonuçların ilanından itibaren en fazla 12 ay (ÇD 6.1); ilan muhtemelen Mayıs 2027. Çalışmalar ise bitirme projesi olarak Kasım 2026'da başladı. Karar:
    - Formdaki çalışma takvimi bütün araştırmayı göreli aylarla (Ay 1–12) kapsar.
-   - Formun 5. bölümüne açıkça yazılır: proje aynı zamanda yürütücünün bitirme projesidir ve çalışmalar Kasım 2026'da başlamıştır.
    - Başvurudaki ön çalışma F1–F2 sonuçlarıdır (Bölüm 1.3).
    - Bütçe kalemleri ilandan sonraki dönemde harcanacak işlere bağlanır.
 2. **Bütçe yaklaşımı:** Küçük ve gerçek ihtiyaca dayalı (Bölüm 4). Ücretsiz GPU kotası bütün planı karşılıyor; bütçe bu kotaya bağımlılığın riskini ve veri yedeğini karşılar.
@@ -54,16 +53,16 @@ Toplam 248,7 kota saati; F3 tablosuyla aynı. Asgari plan (İP2 + İP3 çekirde�
 ## 2. Risk yönetimi (BN 3.2)
 Kural: B planı temel hedeften sapmaya yol açmamalı; yöntem değişikliği varsa ayrıntılandırılır.
 
-| No | İP | Risk | Olasılık | B planı |
-|---|---|---|---|---|
-| R1 | İP3 | Aktif öğrenme stratejileri rastgele seçimi geçemez. xBD'de belirsizlik tabanlı yöntemler rastgeleyi geçemedi (Dankers 2023). | Orta–yüksek | Temel hedef karşılaştırmanın kendisidir, olumlu sonuç değil. Eşit koşullu karşılaştırma etki büyüklüğü ve güven aralığıyla yine raporlanır. Yöntem değişmez. |
-| R2 | İP3 | Soğuk başlangıç: başlangıç kümesinde yıkılmış bina çok az olur ya da entropi kolu yıkılmış binaları bulamaz. F2'de sıfır örnekli model yıkılmış binaların yalnız 3/450'sini yıkılmış olarak buldu. | Orta | Önceden tanımlı tetiklerle (`EXPERIMENT_PROTOCOL.md` Bölüm 6) hibrit kol eklenir: sorgunun yarısı entropi, yarısı rastgele. **Yöntem değişikliği:** Var olan kollar değişmez, yeni bir kol eklenir ve ayrı raporlanır. Başlangıçtaki yıkılmış sayısı her tohum için raporlanır. |
-| R3 | İP2, İP3 | Az etiketle ince ayarda model kaynak bilgisini kaybeder ve sıfır örnekli modelden kötüleşir. | Orta | Kaynak olay karolarıyla karışık ince ayar ve eğitim miktarı kuralı İP2'de vekil hedefte seçilir. Yine kötüleşirse bütün kollar aynı kuralı paylaştığı için karşılaştırma geçerli kalır; durum raporlanır. |
-| R4 | İP2–İP4 | Ücretsiz bulut GPU kotası azalır ya da ortam erişilemez olur. | Düşük–orta | Bütçedeki bulut GPU aboneliği kullanılır. Batch ve kırpma ayarlarının bellek ve hız etkisi F2'de ölçüldü. Kota yine yetmezse genişletmeler sondan kesilir; asgari plan 67 kota saati tutuyor. |
-| R5 | İP3, İP4 | Süre ya da iş yükü tahmini düşük kalır. | Orta | Tahminlerde %30 pay var. Genişletmeler ROADMAP Bölüm 2'deki sıranın sonundan kesilir; asgari plan korunur. |
-| R6 | İP4 | Yalnız deprem kaynak havuzu ince: Türkiye dışında 807 yıkılmış bina var (F1). | Yüksek | RQ2 baştan keşif amaçlıdır. Sonuç, havuz özellikleri tablosu ve açık sınırlılıkla "bu havuzlarla gözlenen fark" olarak sunulur. |
-| R7 | Tümü | Çok yakın bir çalışma yayımlanır. Sıralı hasar sınıfları için aktif öğrenme yöntemi U2AL (Bonn) yayın sürecinde. | Düşük–orta | Literatür 10 Kasım'dan önce ve proje boyunca taranır. Fark açıkça yazılır: optik + SAR, deprem hedefi, coğrafi bloklu test, bina birimli bütçe. Yöntem aynı veride yayımlanırsa karşılaştırmaya eklenir. |
-| R8 | İP1 | Veri ya da hazır model kaynağına erişim kesilir. | Düşük | Sağlama toplamları doğrulanmış özel bir bulut kopyası (F2) ve harici diskte yerel yedek tutulur. Lisans gereği veri yeniden dağıtılmaz. |
+| No | Risk | Olasılık | B planı |
+|---|---|---|---|
+| R1 | Aktif öğrenme stratejileri rastgele seçimi geçemez. xBD'de belirsizlik tabanlı yöntemler rastgeleyi geçemedi (Dankers 2023). | Orta–yüksek | Temel hedef karşılaştırmanın kendisidir, olumlu sonuç değil. Eşit koşullu karşılaştırma etki büyüklüğü ve güven aralığıyla yine raporlanır. Yöntem değişmez. |
+| R2 | Soğuk başlangıç: başlangıç kümesinde yıkılmış bina çok az olur ya da entropi kolu yıkılmış binaları bulamaz. F2'de sıfır örnekli model yıkılmış binaların yalnız 3/450'sini yıkılmış olarak buldu. | Orta | Önceden tanımlı tetiklerle (`EXPERIMENT_PROTOCOL.md` Bölüm 6) hibrit kol eklenir: sorgunun yarısı entropi, yarısı rastgele. **Yöntem değişikliği:** Var olan kollar değişmez, yeni bir kol eklenir ve ayrı raporlanır. Başlangıçtaki yıkılmış sayısı her tohum için raporlanır. |
+| R3 | Az etiketle ince ayarda model kaynak bilgisini kaybeder ve sıfır örnekli modelden kötüleşir. | Orta | Kaynak olay karolarıyla karışık ince ayar ve eğitim miktarı kuralı İP2'de vekil hedefte seçilir. Yine kötüleşirse bütün kollar aynı kuralı paylaştığı için karşılaştırma geçerli kalır; durum raporlanır. |
+| R4 | Ücretsiz bulut GPU kotası azalır ya da ortam erişilemez olur. | Düşük–orta | Bütçedeki bulut GPU aboneliği kullanılır. Batch ve kırpma ayarlarının bellek ve hız etkisi F2'de ölçüldü. Kota yine yetmezse genişletmeler sondan kesilir; asgari plan 67 kota saati tutuyor. |
+| R5 | Süre ya da iş yükü tahmini düşük kalır. | Orta | Tahminlerde %30 pay var. Genişletmeler ROADMAP Bölüm 2'deki sıranın sonundan kesilir; asgari plan korunur. |
+| R6 | Yalnız deprem kaynak havuzu ince: Türkiye dışında 807 yıkılmış bina var (F1). | Yüksek | RQ2 baştan keşif amaçlıdır. Sonuç, havuz özellikleri tablosu ve açık sınırlılıkla "bu havuzlarla gözlenen fark" olarak sunulur. |
+| R7 | Çok yakın bir çalışma yayımlanır. Sıralı hasar sınıfları için aktif öğrenme yöntemi U2AL (Bonn) yayın sürecinde. | Düşük–orta | Literatür 10 Kasım'dan önce ve proje boyunca taranır. Fark açıkça yazılır: optik + SAR, deprem hedefi, coğrafi bloklu test, bina birimli bütçe. Yöntem aynı veride yayımlanırsa karşılaştırmaya eklenir. |
+| R8 | Veri ya da hazır model kaynağına erişim kesilir. | Düşük | Sağlama toplamları doğrulanmış özel bir bulut kopyası (F2) ve harici diskte yerel yedek tutulur. Lisans gereği veri yeniden dağıtılmaz. |
 
 **ROADMAP Bölüm 11'den çıkarılanlar:**
 - **Testte yıkılmış bina veya bağımsız blok az:** F1'de giderildi (450 yıkılmış, 23 blok).
@@ -126,11 +125,3 @@ Harcama en erken 2027 ortasında yapılacağı ve bütçe sonradan artırılamay
 | Ekonomik / ticari / sosyal | Test bölgesi için açık web hasar haritası prototipi: bina başına tahmin ve belirsizlik | 1 prototip, herkese açık |
 | Ekonomik / ticari / sosyal | Afet sonrası sınırlı etiketleme emeğinin hangi binalara harcanacağına dair ölçülmüş kanıt: etiket bütçesi – yıkılmış recall eğrisi | Bildiri ve açık depoda raporlanır |
 | Yeni proje | Çalışmanın yüksek lisansta sürdürülmesi (Emirhan, 3 Kasım): yöntemi BRIGHT'taki diğer afet olaylarına genişleten bir yüksek lisans tez önerisi | 1 tez önerisi |
-
-## 6. Tutarlılık (F6 matrisinin taslağı)
-| Soru | İP | Başarı ölçütü | Risk | Yaygın etki |
-|---|---|---|---|---|
-| RQ1 / H1 | İP3 (İP1–İP2 önkoşul) | İP3 (1), (2) | R1, R2, R3, R5 | Bildiri, eğri, açık depo |
-| RQ3 / H3 | İP4 | İP4 (1) | R4, R5 | Bildiri (koşullu ikinci bildiri) |
-| RQ2 / H2 (keşif) | İP4 | İP4 (2) | R6 | Açık depo |
-| Uygulama | İP5 | İP5 (1), (2) | R4 | Harita prototipi |
