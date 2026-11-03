@@ -128,4 +128,8 @@
     - Komut satırı gerçek BRIGHT U-Net'i ve kaybıyla çalıştı.
     - Kasıtlı hatalar yakalandı.
   - Kalan: Kaggle'da gerçek veriyle kısa deneme koşusu; kaynak olaylar ve Noto için veri setinin genişletilmesi.
+- **3 Kas 2026:** P0 Kaggle deneme notebook'u hazırlandı (`notebooks/p0_smoke.ipynb`).
+  - Ayarlar: %0,5 → %1 bütçe, üç kol, tek tur, E = 1. Tahmini süre yaklaşık 35 dakika.
+  - Sonuçlara seçim süresi (`select_seconds`) eklendi.
+  - Notebook üreticisinin rastgele hücre kimlikleri sabitlendi; artık her üretimde gereksiz fark çıkmıyor.
 

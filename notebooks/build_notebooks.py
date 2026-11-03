@@ -1,7 +1,10 @@
-"""Generates the thin Kaggle notebooks from one shared bootstrap cell. Run: python notebooks/build_notebooks.py
+"""Generates the thin Kaggle notebooks from one shared bootstrap cell.
+
+Run: python notebooks/build_notebooks.py [name ...]   (no names: all notebooks)
 
 Logic lives in src/bright_al (unit-tested); notebooks only fetch the code and call it.
 """
+import sys
 from pathlib import Path
 
 import nbformat as nbf
@@ -147,14 +150,54 @@ assert report["ok"], "resume check failed"''',
 ]
 
 
+P0_SMOKE = [
+    """# P0 · Gerçek veriyle kısa deneme koşusu
+
+Tek komutluk aktif öğrenme zincirinin (`python -m bright_al.run`) gerçek Türkiye verisi, gerçek DamageFormer modeli ve T4 ile ilk çalıştırması. Bilimsel sonuç üretmez; zincirin gerçek boyutta çalıştığını ve sürelerini gösterir.
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → Your Datasets → `bright-v24-turkey-noto`.
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**. Tahmini süre yaklaşık 35 dakika.
+
+**Ne yapar:**
+- Bütçe %0,5'ten %1'e (423 → 847 bina). Üç kol: rastgele, entropi, k-merkez. Tek sorgu turu, E = 1.
+- Tur 0'ı bir kez eğitir ve test alanında fp32 ile değerlendirir.
+- Her kol için: havuz geçişi (entropi ve k-merkez) → seçim → eğitim → değerlendirme.
+- Sonuçlar `/kaggle/working/p0/runs/` altında: `experiments.csv`, tur başına sonuç ve test tahmin dosyaları.""",
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/p0"),
+    '''import torch, yaml
+from bright_al import pilot
+from bright_al.run import main
+
+assert torch.cuda.is_available(), "select the GPU T4 x2 accelerator"
+data = pilot.find_data_root()
+cfg = {"experiment": "p0_smoke", "seed": 0, "arms": ["random", "entropy", "kcenter"], "epochs": 1, "rho": 0.0,
+       "background": "include", "aggregation": "mean", "budgets_pct": [0.5, 1.0],
+       "workers": max(1, os.cpu_count() - 1), "checkpoint_every": 100,
+       "paths": {"data": str(data), "bright_root": str(BRIGHT_ROOT),
+                 "manifest": str(CODE / "ours" / "splits" / "split_manifest.csv"),
+                 "init_checkpoint": str(data / "checkpoints" / "ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth"),
+                 "out": str(WORK / "runs")}}
+(WORK / "p0_smoke.yaml").write_text(yaml.safe_dump(cfg))
+t0 = time.time()
+main(["--config", str(WORK / "p0_smoke.yaml"), "--repo", str(CODE / "ours")])
+print(f"wall {time.time() - t0:.0f} s | peak GPU memory {torch.cuda.max_memory_allocated() / 1e9:.1f} GB")''',
+]
+
+
 def write(name: str, cells: list[str]) -> None:
     nb = nbf.v4.new_notebook(metadata=META, cells=[nbf.v4.new_markdown_cell(cells[0])]
                              + [nbf.v4.new_code_cell(c) for c in cells[1:]])
+    for i, cell in enumerate(nb.cells):  # fixed ids: regenerating an unchanged notebook gives no diff
+        cell.id = f"{name}-{i}"
     nbf.write(nb, HERE / f"{name}.ipynb")
     print("wrote", name)
 
 
+NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE}
+
 if __name__ == "__main__":
-    write("f2_data_prep", DATA_PREP)
-    write("f2_pilot", PILOT)
-    write("f2_resume_check", RESUME)
+    for name in sys.argv[1:] or NOTEBOOKS:
+        write(name, NOTEBOOKS[name])

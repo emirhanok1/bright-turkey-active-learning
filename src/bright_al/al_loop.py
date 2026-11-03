@@ -67,17 +67,19 @@ class ActiveLearningRun:
         state, partial = self._file(arm, "state", r, "pt"), self._file(arm, "partial", r, "pt")
         prev_arm = SHARED if r == 1 else arm
         labelled_prev = np.load(self._file(prev_arm, "labelled", r - 1, "npy")) if r else np.empty(0, np.int64)
-        train_stats = {"seconds": 0.0}
+        train_stats, select_seconds = {"seconds": 0.0}, 0.0
         if state.exists():                                         # trained; evaluation was interrupted
             load_state(state, model, opt, scaler, self._np_rng)
         else:
             if r and not partial.exists():                         # weights for selection and the warm start
                 load_state(self._file(prev_arm, "state", r - 1, "pt"), model, opt, scaler, self._np_rng)
+            t0 = time.perf_counter()
             labelled = self._labelled(arm, r, model, labelled_prev)
+            select_seconds = time.perf_counter() - t0
             train_stats = self._train(arm, r, labelled, model, opt, scaler, partial)
             save_state(state, model, opt, scaler, train_stats["total_batches"], self._np_rng, {"arm": arm, "round": r})
             partial.unlink(missing_ok=True)
-        self._evaluate(arm, r, model, labelled_prev, train_stats["seconds"])
+        self._evaluate(arm, r, model, labelled_prev, train_stats["seconds"], select_seconds)
         if arm != SHARED and r >= 2:                               # keep only the latest round state per arm
             self._file(arm, "state", r - 1, "pt").unlink(missing_ok=True)
 
@@ -129,7 +131,8 @@ class ActiveLearningRun:
                               batch=cfg.batch, start_batch=start, workers=cfg.workers, on_batch=on_batch)
         return {**stats, "total_batches": total, "n_samples": n_samples}
 
-    def _evaluate(self, arm: str, r: int, model, labelled_prev: np.ndarray, train_seconds: float) -> None:
+    def _evaluate(self, arm: str, r: int, model, labelled_prev: np.ndarray, train_seconds: float,
+                  select_seconds: float) -> None:
         cfg = self.cfg
         labelled = np.load(self._file(arm, "labelled", r, "npy"))
         t0 = time.perf_counter()
@@ -149,5 +152,6 @@ class ActiveLearningRun:
             "status": "done", **metrics,
             "miou_test": float(res.pixel_by_split[TEST].miou()) if TEST in res.pixel_by_split else None,
             "destroyed_in_labelled": int((labels[labelled] == 3).sum()), "query_size": int(len(query)),
-            "query_destroyed": int((labels[query] == 3).sum()), "train_seconds": round(float(train_seconds), 1),
+            "query_destroyed": int((labels[query] == 3).sum()), "select_seconds": round(float(select_seconds), 1),
+            "train_seconds": round(float(train_seconds), 1),
             "eval_seconds": round(time.perf_counter() - t0, 1)})
