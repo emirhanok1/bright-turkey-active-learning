@@ -78,7 +78,8 @@ Kural: B planı temel hedeften sapmaya yol açmamalı; yöntem değişikliği va
 | Ücretsiz bulut GPU ortamı: 2 × T4 (16 GB), haftalık 30 saat, oturum başına 12 saat | Bütün eğitim ve tahmin. Hız, bellek ve kota F2'de ölçüldü. |
 | Açık veri: BRIGHT v2.4 (Zenodo) ve yayımlanmış model ağırlıkları (Zenodo 15349462) | Veri ve başlangıç modeli. Lisans: optik ve etiketler CC BY-NC 4.0, SAR CC BY 4.0. |
 | Açık kaynak derin öğrenme ve coğrafi veri kütüphaneleri | Bütün yazılım. |
-| Kurum olanakları | **Emirhan'dan bilgi bekleniyor:** Bölümde kullanılabilecek bir GPU sunucusu ya da laboratuvar var mı? Yoksa bu satır çıkarılır. |
+
+Kurumda projede kullanılacak bir altyapı yok (Emirhan, 3 Kasım). Proje kişisel bilgisayar ve ücretsiz bulut kaynaklarıyla yürütülür.
 
 ## 4. Bütçe
 **Kurallar:**
@@ -124,7 +125,7 @@ Harcama en erken 2027 ortasında yapılacağı ve bütçe sonradan artırılamay
 | Bilimsel / akademik | Açık kod, bölme manifesti ve deney kayıtları: aynı protokolle başka olaylarda tekrar edilebilirlik | 1 açık depo. Ham veri lisans gereği dahil değil. |
 | Ekonomik / ticari / sosyal | Test bölgesi için açık web hasar haritası prototipi: bina başına tahmin ve belirsizlik | 1 prototip, herkese açık |
 | Ekonomik / ticari / sosyal | Afet sonrası sınırlı etiketleme emeğinin hangi binalara harcanacağına dair ölçülmüş kanıt: etiket bütçesi – yıkılmış recall eğrisi | Bildiri ve açık depoda raporlanır |
-| Yeni proje | **Emirhan ve danışmanın kararı:** Yöntemi BRIGHT'taki diğer olaylara ve sahadan toplanan etiketlere genişleten bir proje önerisi (ör. lisansüstü tez önerisi ya da danışmanla yeni bir araştırma projesi) | 1 öneri |
+| Yeni proje | Çalışmanın yüksek lisansta sürdürülmesi (Emirhan, 3 Kasım): yöntemi BRIGHT'taki diğer afet olaylarına genişleten bir yüksek lisans tez önerisi | 1 tez önerisi |
 
 ## 6. Tutarlılık (F6 matrisinin taslağı)
 | Soru | İP | Başarı ölçütü | Risk | Yaygın etki |
