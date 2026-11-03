@@ -137,4 +137,8 @@
   - Hata bulundu ve düzeltildi: Makro F1, hiç tahmin edilmeyen sınıfları ortalamadan atıyordu (koşuda 0,976 görünüyordu). F1 artık 2TP/(2TP+FP+FN); bulunamayan sınıf 0 sayılıyor. F2 belgesindeki değerler etkilenmemiş, elle yeniden hesaplandı.
   - Gözlem (bilimsel sonuç değil): %0,5–1 bütçede ve E = 1'de ince ayarlı modeller hiçbir yıkılmış binayı bulamadı (sıfır örnekli model 3/450). Kötüleşme riski (R3) ve soğuk başlangıç (R2) bu ayarda görünüyor; P1'deki E, ρ ve arka plan seçimleri bunun için var.
   - Ölçülen oranlarla GPU tahmini: asgari 75,1, tümü 277,5 kota saati (%30 paylı). F3'teki pay farkı karşılıyor.
+- **3 Kas 2026:** Form ve F4 belgesindeki GPU saatleri, P0'da ölçülen oranlara güncellendi (Emirhan onayıyla).
+  - Yeni değerler: asgari yaklaşık 75, bütün genişletmeler yaklaşık 280 kota saati (önce 67 ve 249).
+  - Yöntem'de kaynağı "deney kodunun ön sürümüyle gerçek veride yapılan deneme koşusu" olarak yazıldı.
+  - Tam taslak ve TYBS düz metinleri yeniden üretildi; eski sayı kalmadı.
 

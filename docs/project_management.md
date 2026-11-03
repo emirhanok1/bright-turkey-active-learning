@@ -34,17 +34,17 @@ Hepsini yürütücü gerçekleştirir.
 Toplam katkı 100. Asgari plan (ROADMAP Bölüm 2): İP1, İP2, İP3'ün ilk ölçütü ve İP5. İP3'ün genişletmeleri ve İP4, kota ve süre yetmezse ROADMAP Bölüm 2'deki sıranın sonundan kesilir (Bölüm 2, R5).
 
 ### 1.3 İş paketi ↔ yürütme fazı ↔ GPU
-Kota saatleri `scripts/estimate_gpu_hours.py` çıktısından (E = 10, %30 pay, iki GPU yan yana). Kapasite haftalık 30 saatlik kotadan hesaplandı.
+Kota saatleri `scripts/estimate_gpu_hours.py --rates p0` çıktısından: P0 deneme koşusunda ölçülen oranlar, E = 10, %30 pay, iki GPU yan yana. Kapasite haftalık 30 saatlik kotadan hesaplandı. F2 oranlarıyla değerler daha düşüktü (asgari 67,3, toplam 248,7); 3 Kasım'da ölçülen oranlara geçildi.
 
 | İP | ROADMAP fazı | F3 satırları | Kota saati | Dönemin kota kapasitesi | Kullanım |
 |---|---|---|---|---|---|
 | İP1 | P0 | — | ≈ 0 (yerel geliştirme, kısa Kaggle testleri) | — | — |
-| İP2 | P1 | P1'in beş satırı | 31,5 | 1 ay ≈ 130 | %24 |
-| İP3 | P3 | Çekirdek + G1, G2, G4, G6 | 35,8 + 107,4 = 143,2 | 4 ay ≈ 520 | %28 |
-| İP4 | P4 + P2 | G3, G7 + G5 | 74,0 | 3 ay ≈ 390 | %19 |
+| İP2 | P1 | P1'in beş satırı | 35,3 | 1 ay ≈ 130 | %27 |
+| İP3 | P3 | Çekirdek + G1, G2, G4, G6 | 39,8 + 119,5 = 159,3 | 4 ay ≈ 520 | %31 |
+| İP4 | P4 + P2 | G3, G7 + G5 | 82,9 | 3 ay ≈ 390 | %21 |
 | İP5 | P5 | — | ≈ 0 (kaydedilmiş tahminlerden) | — | — |
 
-Toplam 248,7 kota saati; F3 tablosuyla aynı. Asgari plan (İP2 + İP3 çekirdeği) 67,3 kota saati.
+Toplam 277,5 kota saati. Asgari plan (İP2 + İP3 çekirdeği) 75,1 kota saati. Formda yaklaşık 75 ve 280 olarak geçiyor.
 
 **Başvuruda ön çalışma olarak sunulacaklar (formun 2. bölümü):**
 - **F1:** Türkiye etiketleri sayıldı; coğrafi bloklu bölme kuruldu. Test bölgesinde 26.326 bina, 450 yıkılmış bina, yıkılmış içeren 23 blok, 7 yerleşim var (`data_summary.md`).
@@ -58,7 +58,7 @@ Kural: B planı temel hedeften sapmaya yol açmamalı; yöntem değişikliği va
 | R1 | Aktif öğrenme stratejileri rastgele seçimi geçemez. xBD'de belirsizlik tabanlı yöntemler rastgeleyi geçemedi (Dankers 2023). | Orta–yüksek | Temel hedef karşılaştırmanın kendisidir, olumlu sonuç değil. Eşit koşullu karşılaştırma etki büyüklüğü ve güven aralığıyla yine raporlanır. Yöntem değişmez. |
 | R2 | Soğuk başlangıç: başlangıç kümesinde yıkılmış bina çok az olur ya da entropi kolu yıkılmış binaları bulamaz. F2'de sıfır örnekli model yıkılmış binaların yalnız 3/450'sini yıkılmış olarak buldu. | Orta | Önceden tanımlı tetiklerle (`EXPERIMENT_PROTOCOL.md` Bölüm 6) hibrit kol eklenir: sorgunun yarısı entropi, yarısı rastgele. **Yöntem değişikliği:** Var olan kollar değişmez, yeni bir kol eklenir ve ayrı raporlanır. Başlangıçtaki yıkılmış sayısı her tohum için raporlanır. |
 | R3 | Az etiketle ince ayarda model kaynak bilgisini kaybeder ve sıfır örnekli modelden kötüleşir. | Orta | Kaynak olay karolarıyla karışık ince ayar ve eğitim miktarı kuralı İP2'de vekil hedefte seçilir. Yine kötüleşirse bütün kollar aynı kuralı paylaştığı için karşılaştırma geçerli kalır; durum raporlanır. |
-| R4 | Ücretsiz bulut GPU kotası azalır ya da ortam erişilemez olur. | Düşük–orta | Bütçedeki bulut GPU aboneliği kullanılır. Batch ve kırpma ayarlarının bellek ve hız etkisi F2'de ölçüldü. Kota yine yetmezse genişletmeler sondan kesilir; asgari plan 67 kota saati tutuyor. |
+| R4 | Ücretsiz bulut GPU kotası azalır ya da ortam erişilemez olur. | Düşük–orta | Bütçedeki bulut GPU aboneliği kullanılır. Batch ve kırpma ayarlarının bellek ve hız etkisi F2'de ölçüldü. Kota yine yetmezse genişletmeler sondan kesilir; asgari plan 75 kota saati tutuyor. |
 | R5 | Süre ya da iş yükü tahmini düşük kalır. | Orta | Tahminlerde %30 pay var. Genişletmeler ROADMAP Bölüm 2'deki sıranın sonundan kesilir; asgari plan korunur. |
 | R6 | Yalnız deprem kaynak havuzu ince: Türkiye dışında 807 yıkılmış bina var (F1). | Yüksek | RQ2 baştan keşif amaçlıdır. Sonuç, havuz özellikleri tablosu ve açık sınırlılıkla "bu havuzlarla gözlenen fark" olarak sunulur. |
 | R7 | Çok yakın bir çalışma yayımlanır. Sıralı hasar sınıfları için aktif öğrenme yöntemi U2AL (Bonn) yayın sürecinde. | Düşük–orta | Literatür 10 Kasım'dan önce ve proje boyunca taranır. Fark açıkça yazılır: optik + SAR, deprem hedefi, coğrafi bloklu test, bina birimli bütçe. Yöntem aynı veride yayımlanırsa karşılaştırmaya eklenir. |

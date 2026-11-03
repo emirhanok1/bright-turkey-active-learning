@@ -327,7 +327,7 @@ Takip edilir.
 3. P3'ün 1. adımı: tek tohumla üç kol, %1'den %5'e uçtan uca koştu. Bu bir ön eğridir; H1 kararı 3 tohumla (Ocak – Nisan) verilir.
 4. Test bölgesinin ilk statik haritası: gerçek sınıf, sıfır örnekli ve üst sınır modellerinin tahminleri.
 
-Kota: P1 31,5 + tek tohumun çekirdeği 11,9 ≈ 43 kota saati, yani Aralık'ta yaklaşık 1,5 haftalık kota. Darboğaz GPU değil, P0'ın kodu.
+Kota (P0'da ölçülen oranlarla): P1 35,3 + tek tohumun çekirdeği 13,3 ≈ 49 kota saati, yani Aralık'ta yaklaşık 1,6 haftalık kota. Darboğaz GPU değil, P0'ın kodu.
 
 ### P0 · Altyapı (Kasım ortası – Aralık başı 2026) → İP1
 - Veri yükleyici, manifest ve eğitim maskesi üretimi (Bölüm 5)
