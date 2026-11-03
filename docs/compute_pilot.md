@@ -94,7 +94,7 @@ Kararlar F3'te verilir; F2 bunlar için şu sayıları sağlıyor:
 - **RQ2 maliyeti (kaba tahmin, veri okuma hariç):**
   - BRIGHT'ın tam eğitimi 50.000 iterasyon × batch 16 = 800.000 örnek.
   - Tek T4'te fp16 ile bu, DamageFormer'da yaklaşık 52 saat (800.000 / 4,28 örnek/sn), U-Net'te yaklaşık 40 saat (batch 8).
-  - 9 tam eğitim yaklaşık 360–470 T4 saati eder. Bu, iki koşu yan yana çalışsa bile yaklaşık 6,5–8,5 haftalık kotanın tamamı demek.
+  - 9 tam eğitim yaklaşık 360–470 T4 saati eder. Bu, iki koşu yan yana çalışsa bile yaklaşık 6,6–8,6 haftalık kotanın tamamı demek.
   - ROADMAP Bölüm 7'deki üç seçenekten biri F3'te bu sayıyla seçilir.
 - **Soğuk başlangıç:** Bölüm 3'teki bulgu.
 

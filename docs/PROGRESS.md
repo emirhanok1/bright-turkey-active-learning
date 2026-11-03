@@ -4,7 +4,7 @@
 |---|---|---|---|
 | F0 Hazırlık | Devam ediyor | 27 Eki – 2 Kas | Repo ve yol haritası hazır. Kaggle telefonu doğrulandı (GPU kotası 30 saat/hafta), başvuru belgeleri indirildi. Kalan: ARBİS |
 | F1 Veri pilotu | Bitti (onaylandı) | 1 Kas | Sayılar doğrulandı; bölme, manifest ve harita hazır (`data_summary.md`) |
-| F2 Hesaplama pilotu | Bitti (onay bekliyor) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
+| F2 Hesaplama pilotu | Bitti (onaylandı) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
 | F3 Deney protokolü | Bekliyor | 2–3 Kas | |
 | F4 Proje yönetimi | Bekliyor | 4–5 Kas | |
 | F5 Form metinleri | Bekliyor | 3–5 Kas | 1. parça 3 Kas akşamı, 2. parça 5 Kas akşamı danışmana |
@@ -61,4 +61,7 @@
   - Bizim test bölmemizde yıkılmış bina recall'ı DamageFormer'da 3/450, U-Net'te 2/450.
   - DamageFormer crop 640'ta en fazla batch 4 alıyor. fp16 eğitimi 2,9 kat hızlandırıyor. İki GPU'da yan yana iki koşu toplam 1,82 kat iş hızı veriyor.
   - T4×2 kotadan duvar saatiyle 1× düşüyor (kota sayfasında ölçüldü).
-- **3 Kas 2026:** Kaldığı yerden devam testi ayrı bir Kaggle çalıştırmasında geçti. F2 bitti, onay bekliyor.
+- **3 Kas 2026:** Kaldığı yerden devam testi ayrı bir Kaggle çalıştırmasında geçti.
+- **3 Kas 2026:** F2 doğrulandı ve onaylandı:
+  - `compute_pilot.md`'deki bütün sayılar Kaggle'daki `f2_results.json` ile betikle karşılaştırıldı. Bir yuvarlama hatası düzeltildi.
+  - Devam testindeki düzeltme, uyarıları hataya çeviren yerel testle ve negatif kontrolle doğrulandı.
