@@ -9,7 +9,7 @@
 | F4 Proje yönetimi | Bitti (onaylandı) | 3 Kas | `project_management.md`. Kurumda altyapı yok; yeni proje çıktısı yüksek lisans tez önerisi |
 | F5 Form metinleri | Bitti (onaylandı) | 3 Kas | Bütün bölümler ve özet onaylandı; tam taslak `basvuru/2209-A_taslak_tam.docx` (repo dışında) |
 | F6 Revizyon ve kalite kontrolü | Devam ediyor | 3 Kas – | Kaynak doğrulama tablosu hazır; hakem okuması düzeltmeleri işlendi. Kalan: U2AL'a 9 Kasım civarında yeniden bakmak, danışman kararı |
-| F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
+| F7 TYBS | Hazırlık bitti | 3 Kas – | Giriş rehberi ve düz metinler `basvuru/` altında; girişi Emirhan yapar. Son gün 11 Kas 17:30 (danışman onayı dahil) |
 | F8 E-imza | Bekliyor | 16–23 Kas | |
 
 ## Günlük
@@ -99,3 +99,4 @@
     - 1.2 ve 3.1'de aynı kavram için terim birliği sağlandı.
     - Özette ayar seçiminin yeri netleştirildi.
     - Yöntem'e strateji seçiminin gerekçesi eklendi.
+- **3 Kas 2026:** F7 hazırlığı: TYBS giriş rehberi ve TYBS'ye yapıştırılacak düz metinler (`basvuru/tybs_metin/`) hazırlandı. ÜYZ Rehberi 1.2.1–1.2.2 okundu; sabit beyan satırının kod, analiz ve görsel kullanımını kapsamadığı görüldü. Güncel satır önerildi, karar Emirhan'da.
