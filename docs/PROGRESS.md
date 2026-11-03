@@ -106,4 +106,9 @@
     - Dizin, F1 sayılarıyla birebir aynı: havuz 84.668, test 26.326 bina; 34 test bloğunun 23'ünde yıkılmış var.
     - Bütün binalar açıkken maske, BRIGHT'ın piksel etiketiyle etiketli piksellerde %99,93, arka planda %99,93 aynı.
   - Kasıtlı iki hatayı testler yakaladı (negatif kontrol).
+- **3 Kas 2026:** P0 ilerleme:
+  - Bina düzeyine aktarım yazıldı: ortalama olasılık, çoğunluk oyu ve sınıf ağırlıklı oy. Bina başına oy ve ortalama entropi özeti ile AULC eklendi.
+  - İstatistik modülü yazıldı: eşleştirilmiş blok bootstrap, Bonferroni düzeltmeli H1, −3 puan paylı H3, 2×2 üst bloklar. Gerçek test bölmesinde protokoldeki sayılar çıktı: 34/23 blok, 27/18 üst blok, tek üst blokta en fazla %21,6 yıkılmış.
+  - Seçim stratejileri yazıldı: rastgele, entropi, açgözlü k-merkez, hibrit. k-merkez elle hesaplanmış örnekle ve saf bir referans uygulamayla aynı sonucu veriyor. Gerçek boyutta CPU'da 17,7 sn sürüyor.
+  - Her adımda kasıtlı hatalar testlere yakalatıldı.
 
