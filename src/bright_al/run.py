@@ -51,7 +51,8 @@ def main(argv: list[str] | None = None) -> None:
         load_checkpoint(model, cfg.paths.init_checkpoint)
         return model
 
-    run = ActiveLearningRun(cfg, store, manifest, index, model_factory, BrightLoss(cfg.paths.bright_root), device,
+    loss = BrightLoss(cfg.paths.bright_root, cfg.loss_class_weights)
+    run = ActiveLearningRun(cfg, store, manifest, index, model_factory, loss, device,
                             environment(args.repo, manifest.sha256))
     frame = run.run(arms, args.round0_only)
     print(frame[frame.run_id == cfg.run_id].to_string(index=False))

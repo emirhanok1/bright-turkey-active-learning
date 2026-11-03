@@ -83,6 +83,7 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | İnce ayar verisi | Türkiye'deki etiketli binalar + sabit oranda kaynak olay karoları. Az etiketle ince ayarda modelin kaynak bilgisini unutmasını önlemek için. Seçenek: yalnız Türkiye | Seçim yöntemi F3'te; seçim P1'de vekil hedefte (Noto) |
 | Arka plan pikselleri | Kayba dahil (Bölüm 5) | F3; P1'de "yok say" seçeneğiyle karşılaştırılır |
 | Bina düzeyine aktarım | Ortalama olasılık (Bölüm 5). Çoğunluk oyu ve sınıf ağırlıklı oyla karşılaştırılır | P1, Noto'da, Noto'yu görmemiş hazır modelle (P0'da değişti; gerekçe `EXPERIMENT_PROTOCOL.md` Bölüm 4) |
+| Kayıpta sınıf ağırlığı | Yok (BRIGHT'ın kaybı). Seçenek: hasar CE'sinde ters karekök sıklık ağırlığı, kaynak karolardan | P0'da eklendi (4 Kasım); P1'de Noto'da seçilir |
 | k-center özellikleri | Karar katmanından önceki özellik haritası, ayak izi içinde ortalanır, L2 normalize edilir | F3; katman adı koda bakılarak sabitlenir |
 | Hibrit kol tetiği | Bölüm 4 | F3'te sayıyla |
 | Tohum sayısı | Asgari 3, genişletmede 5 | F2 süre ölçümü |
@@ -323,20 +324,22 @@ Takip edilir.
 
 **Aralık sonu hedefi (Emirhan, 3 Kasım): proje elle tutulur hale gelir.** 31 Aralık 2026'ya kadar:
 1. P0 bitti: zincir tek komutla çalışıyor, testler geçiyor.
-2. P1 bitti: alt ve üst sınır (3 tohum) bizim test bölgemizde ölçüldü; Noto'da dört ayar donduruldu.
+2. P1 bitti: alt ve üst sınır (3 tohum) bizim test bölgemizde ölçüldü; Noto'da beş ayar donduruldu.
 3. P3'ün 1. adımı: tek tohumla üç kol, %1'den %5'e uçtan uca koştu. Bu bir ön eğridir; H1 kararı 3 tohumla (Ocak – Nisan) verilir.
 4. Test bölgesinin ilk statik haritası: gerçek sınıf, sıfır örnekli ve üst sınır modellerinin tahminleri.
 
-Kota (P0'da ölçülen oranlarla): P1 35,3 + tek tohumun çekirdeği 13,3 ≈ 49 kota saati, yani Aralık'ta yaklaşık 1,6 haftalık kota. Darboğaz GPU değil, P0'ın kodu.
+Kota (P0 oranlarıyla, 4 Kasım kararlarından sonra): P1 79,1 + tek tohumun çekirdeği 13,3 ≈ 92 kota saati, yani yaklaşık 3,1 haftalık kota. Aralık'taki yaklaşık 4 haftaya sığıyor ama payı az; en uzun iş, iki oturuma bölünen 3 epoch'luk üst sınır.
 
 ### P0 · Altyapı (Kasım ortası – Aralık başı 2026) → İP1
+**Durum: bitti (4 Kasım 2026, Emirhan onayladı).** Ayrıntılar `PROGRESS.md`'de.
+
 - Veri yükleyici, manifest ve eğitim maskesi üretimi (Bölüm 5)
 - Ölçüm modülü: bina düzeyi recall, precision, F1, karışıklık matrisi, mIoU, AULC. Elle hesaplanmış oyuncak örnekte doğrulanır.
 - İstatistik modülü: blok bootstrap, Bonferroni düzeltmeli güven aralıkları ve Bölüm 6'daki karar kuralı
 - YAML konfigürasyon, tohum yönetimi, `experiments.csv`
 - **Koşu kaydı ve kaldığı yerden devam:**
-  - Her koşunun sabit bir kimliği ve durumu var: bekliyor, çalışıyor, kesildi, bitti. Kesilen koşu aynı kimlikle devam eder.
-  - Checkpoint şunları içerir: model, optimizer, öğrenme oranı planlayıcısı, AMP ölçekleyicisi, rastgelelik durumları ve aktif öğrenme durumu (her turda seçilen bina kimlikleri).
+  - Her koşunun sabit bir kimliği var. Durum ayrı bir alanda değil, tur dosyalarında: sonuç dosyası varsa tur bitmiş, ara kayıt ya da eğitilmiş ağırlık varsa kesilmiş demektir. Kesilen koşu aynı kimlikle, kaldığı batch'ten devam eder (P0'da testle gösterildi).
+  - Checkpoint şunları içerir: model, optimizer, AMP ölçekleyicisi, adım sayısı ve rastgelelik durumu. Öğrenme oranı sabit olduğu için planlayıcı yok. Her turda seçilen bina kimlikleri ayrı dosyalarda tutulur.
   - Checkpoint önce geçici adla yazılıp sonra yerine taşınır; böylece yarım dosya kalmaz.
   - Günlük CSV'de tutulur; ayrı bir deney takip servisi gerekmez.
 
@@ -344,9 +347,9 @@ Kota (P0'da ölçülen oranlarla): P1 35,3 + tek tohumun çekirdeği 13,3 ≈ 49
 
 ### P1 · Başlangıç çizgileri (Aralık 2026, ilk yarı) → İP2
 - Alt sınır: sıfır örnekli model, bizim test bloklarımızda
-- Üst sınır: aday havuzunun tamamıyla ince ayar
-- Bina düzeyine aktarım yöntemi ve arka plan maskesi kararı: Noto'da verilir ve dondurulur (aktarım: Noto'yu görmemiş modelle yalnız tahmin; maske: eğitimle)
-- Vekil hedef denemeleri (Noto): eğitim miktarı kuralı ve ince ayar verisi (yalnız hedef / kaynak karışık) seçilir ve dondurulur. Ayrıca her bütçede ince ayarlı modelin sıfır örnekli modelden kötü olmadığı burada kontrol edilir
+- Üst sınır: aday havuzunun tamamıyla ince ayar, 3 epoch, 3 tohum
+- Bina düzeyine aktarım yöntemi, arka plan maskesi ve kayıpta sınıf ağırlığı kararı: Noto'da verilir ve dondurulur (aktarım: Noto'yu görmemiş modelle yalnız tahmin; maske ve kayıp: eğitimle, 3 tohum)
+- Vekil hedef denemeleri (Noto, 3 tohum): eğitim miktarı kuralı ve ince ayar verisi (yalnız hedef / kaynak karışık) seçilir ve dondurulur. Ayrıca her bütçede ince ayarlı modelin sıfır örnekli modelden kötü olmadığı burada kontrol edilir
 
 **Bitti:** Alt ve üst sınır belli. Aktarım yöntemi donduruldu.
 
@@ -358,6 +361,7 @@ Bölüm 7'deki tasarım. **Bitti:** Havuz farkları ve havuz özellikleri tablos
 2. Asgari planı tamamla: 3 strateji × 3 tohum, %1 → %5.
 3. Genişletmeleri Bölüm 2'deki sırayla ekle.
 4. Analiz: Bölüm 6.
+5. Hata analizi (GPU gerektirmez; P0'da eklendi, 4 Kasım): kaçan yıkılmış binalar bina boyutuna, karo kenarına yakınlığa ve hasarlı–yıkılmış karışmasına göre incelenir. Veri, her turda kaydedilen bina düzeyi tahminler.
 
 Oturum düşmesine karşı her turun checkpoint'i ve sonucu hemen kaydedilir; döngü kaldığı yerden devam edebilir.
 

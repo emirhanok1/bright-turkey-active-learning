@@ -5,6 +5,7 @@ import importlib.util
 from pathlib import Path
 from types import ModuleType
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
@@ -86,19 +87,34 @@ def load_checkpoint(model: DamageNet, path: str | Path) -> None:
     model.net.load_state_dict(torch.load(path, map_location="cpu", weights_only=True), strict=True)
 
 
+def inverse_sqrt_frequency_weights(pixel_counts) -> tuple[float, ...]:
+    """Damage CE weights w_c ~ 1 / sqrt(f_c), scaled so the pixel-weighted mean weight is 1.
+
+    CE with reduction 'mean' divides by the summed target weights, so only the ratios change the loss.
+    """
+    counts = np.asarray(pixel_counts, dtype=float)
+    if counts.shape != (4,) or np.any(counts <= 0):
+        raise ValueError("need four positive pixel counts (classes 0-3)")
+    f = counts / counts.sum()
+    return tuple(float(x) for x in 1 / (np.sqrt(f) * np.sqrt(f).sum()))
+
+
 class BrightLoss:
     """BRIGHT recipe: CE + 0.75 Lovasz on damage, CE + 0.5 Lovasz on localisation; 255 ignored everywhere.
 
     BRIGHT omits ignore_index on the damage CE because its labels never contain 255; our masked labels do.
+    class_weights (P1 option) weight the damage CE only; BRIGHT itself uses none.
     """
 
-    def __init__(self, bright_root: str | Path):
+    def __init__(self, bright_root: str | Path, class_weights=None):
         self.lovasz = _load_module(Path(bright_root) / "bda_benchmark" / "util_func" / "lovasz_loss.py",
                                    "bright_lovasz").lovasz_softmax
+        self.weight = None if class_weights is None else torch.tensor(class_weights, dtype=torch.float32)
 
     def __call__(self, out: dict, dam_target: torch.Tensor) -> torch.Tensor:
         dam = out["dam"].float()  # losses in fp32 even under autocast
-        loss = F.cross_entropy(dam, dam_target, ignore_index=IGNORE) \
+        weight = None if self.weight is None else self.weight.to(dam.device)
+        loss = F.cross_entropy(dam, dam_target, weight=weight, ignore_index=IGNORE) \
             + 0.75 * self.lovasz(F.softmax(dam, dim=1), dam_target, ignore=IGNORE)
         if "loc" in out:
             loc_target = torch.where(dam_target == IGNORE, dam_target, (dam_target > 0).long())

@@ -174,7 +174,8 @@ from bright_al.run import main
 assert torch.cuda.is_available(), "select the GPU T4 x2 accelerator"
 data = pilot.find_data_root()
 cfg = {"experiment": "p0_smoke", "seed": 0, "arms": ["random", "entropy", "kcenter"], "epochs": 1, "rho": 0.0,
-       "background": "include", "aggregation": "mean", "budgets_pct": [0.5, 1.0],
+       "background": "include", "aggregation": "mean", "loss_class_weights": None,
+       "budgets_pct": [0.5, 1.0],
        "workers": max(1, os.cpu_count() - 1), "checkpoint_every": 100,
        "paths": {"data": str(data), "bright_root": str(BRIGHT_ROOT),
                  "manifest": str(CODE / "ours" / "splits" / "split_manifest.csv"),

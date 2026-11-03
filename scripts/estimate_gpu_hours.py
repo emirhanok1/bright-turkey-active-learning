@@ -1,7 +1,7 @@
 """F3: GPU-hour estimate of the run matrix (docs/EXPERIMENT_PROTOCOL.md, section 9).
 
-Rates come from the F2 pilot (docs/compute_pilot.md); --rates p0 uses those measured in the P0 smoke run on Kaggle
-(real crops, building summaries, pool pass with features). Run: python scripts/estimate_gpu_hours.py [--epochs 10] [--rates p0]
+Default rates are those measured in the P0 smoke run on Kaggle (real crops, building summaries, pool pass with
+features); --rates f2 uses the F2 pilot (docs/compute_pilot.md). Run: python scripts/estimate_gpu_hours.py [--epochs 10]
 """
 import argparse
 import sys
@@ -11,13 +11,15 @@ BUDGETS = [round(k / 100 * N_P) for k in (1, 2, 3, 4, 5)]  # labelled buildings 
 EXTRA_BUDGETS = [round(k / 100 * N_P) for k in (7.5, 10, 15, 20)]
 NOTO_BUDGETS = BUDGETS[:3]                              # same absolute label counts as Türkiye 1-3 %
 S_MAX = 20_000                                          # samples per round cap (5,000 iterations at batch 4)
-WHOLE_POOL = N_P                                        # one epoch over the pool (upper bound, RQ3)
+WHOLE_POOL = N_P                                        # one epoch over the pool
+WHOLE_POOL_EPOCHS = 3                                   # upper bound and RQ3 whole-pool runs (P0 decision, 4 Nov)
+NOTO_SEEDS = 3                                          # seeds per P1 Noto setting (P0 decision, 4 Nov)
 RQ2_SAMPLES = 80_000                                    # 10 % of BRIGHT's 50,000 iterations x batch 16
 
 TRAIN_S = 0.9337 / 4                                    # s/sample: DamageFormer, fp16, batch 4, crop 640
 EVAL_S = 812.1 / 1114                                   # s/tile, fp32 wall: test evaluation
 POOL_S = 0.2049 + (812.1 / 1114 - 0.5267)               # s/tile, fp16 pool pass: GPU time + measured fp32 overhead
-TEST_TILES, POOL_TILES, NOTO_TEST_TILES, SOURCE_TILES = 220, 781, 18, 2028
+TEST_TILES, POOL_TILES, NOTO_TEST_TILES, NOTO_TILES = 220, 781, 14, 70  # Noto: P0 split, instance-labelled tiles
 MARGIN, PAIR_SPEEDUP, WEEKLY_QUOTA_H = 1.3, 1.82, 30
 # P0 smoke run, 3 Nov 2026 (T4, notebooks/p0_smoke.ipynb): 844 samples in 220.4 s; 220 test tiles in 199.0 s;
 # pool pass + selection over 781 tiles in 226.6 s (entropy) and 285.5 s (k-center).
@@ -37,15 +39,17 @@ def rows(e: int) -> list[tuple[str, str, int, int, int]]:
     noto = lambda ep, runs: runs * sum(per_round(n, ep) for n in NOTO_BUDGETS)
     return [
         ("minimum", "P1 lower bound: zero-shot, test", 0, TEST_TILES, 0),
-        ("minimum", "P1 upper bound: whole pool, 3 seeds", 3 * WHOLE_POOL, 3 * TEST_TILES, 0),
-        ("minimum", "P1 building aggregation: inference on source events", 0, SOURCE_TILES, 0),
-        ("minimum", "P1 Noto proxy: 3 E x 2 rho x 2 seeds",
-         sum(noto(ep, 4) for ep in (2, 5, 10)), 12 * 3 * NOTO_TEST_TILES, 0),
-        ("minimum", "P1 Noto background mask: 2 seeds", noto(e, 2), 2 * 3 * NOTO_TEST_TILES, 0),
+        ("minimum", "P1 upper bound: whole pool, 3 epochs x 3 seeds", 3 * WHOLE_POOL_EPOCHS * WHOLE_POOL,
+         3 * TEST_TILES, 0),
+        ("minimum", "P1 building aggregation: Noto-unseen model on Noto", 0, NOTO_TILES, 0),
+        ("minimum", "P1 Noto proxy: 3 E x 2 rho x 3 seeds",
+         sum(noto(ep, 2 * NOTO_SEEDS) for ep in (2, 5, 10)), 3 * 2 * NOTO_SEEDS * 3 * NOTO_TEST_TILES, 0),
+        ("minimum", "P1 Noto background mask: 3 seeds", noto(e, NOTO_SEEDS), NOTO_SEEDS * 3 * NOTO_TEST_TILES, 0),
+        ("minimum", "P1 Noto class-weighted loss: 3 seeds", noto(e, NOTO_SEEDS), NOTO_SEEDS * 3 * NOTO_TEST_TILES, 0),
         ("minimum", "P3 core: 3 arms x 3 seeds, 1->5 %", *(3 * x for x in core_seed)),
         ("X1", "Seeds 4 and 5", *(2 * x for x in core_seed)),
         ("X2", "Hybrid arm, 3 seeds", 3 * arm_rounds, 3 * 4 * TEST_TILES, 3 * 3 * POOL_TILES),
-        ("X3", "RQ3 whole pool: K2, K3 x 3 seeds", 6 * WHOLE_POOL, 12 * TEST_TILES, 0),
+        ("X3", "RQ3 whole pool: K2, K3 x 3 epochs x 3 seeds", 6 * WHOLE_POOL_EPOCHS * WHOLE_POOL, 12 * TEST_TILES, 0),
         ("X4", "Budgets 7.5-20 %: 3 arms x 3 seeds",
          9 * sum(per_round(n, e) for n in EXTRA_BUDGETS), 9 * 4 * TEST_TILES, 3 * 2 * 4 * POOL_TILES),
         ("X5", "RQ2 reduced: 3 pools x 1 seed", 3 * (RQ2_SAMPLES + per_round(BUDGETS[-1], e)), 3 * 2 * TEST_TILES, 0),
@@ -61,7 +65,7 @@ def hours(samples: int, test_tiles: int, pool_tiles: int) -> float:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=10, help="epochs per round (E); 10 is the largest candidate")
-    ap.add_argument("--rates", choices=("f2", "p0"), default="f2", help="per-sample and per-tile rates to use")
+    ap.add_argument("--rates", choices=("f2", "p0"), default="p0", help="per-sample and per-tile rates to use")
     args = ap.parse_args()
     e = args.epochs
     if args.rates == "p0":

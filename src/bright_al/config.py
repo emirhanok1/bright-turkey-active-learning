@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -33,6 +34,7 @@ class RunConfig:
     rho: float                     # share of source-event samples (P1)
     background: str                # "include" | "ignore" (P1)
     aggregation: str               # "mean" | "majority" | "weighted" (P1)
+    loss_class_weights: tuple[float, float, float, float] | None  # damage CE weights, classes 0-3, or null (P1)
     paths: Paths
     arch: str = "damageformer"
     class_weights: tuple[float, float, float] | None = None
@@ -55,6 +57,9 @@ class RunConfig:
         if self.background not in BACKGROUND_MODES or self.aggregation not in METHODS:
             raise ValueError("unknown background or aggregation")
         Aggregator(self.aggregation, self.class_weights)  # validates the weights / method pairing
+        w = self.loss_class_weights
+        if w is not None and (len(w) != 4 or not all(math.isfinite(x) and x > 0 for x in w)):
+            raise ValueError("loss_class_weights must be null or four positive numbers")
         if list(self.budgets_pct) != sorted(set(self.budgets_pct)) or len(self.budgets_pct) < 2:
             raise ValueError("budgets_pct must be strictly increasing, at least two values")
         if not 0 <= self.rho <= 1 or (self.rho > 0 and not (self.paths.source_tiles and self.paths.source_data)):
@@ -85,7 +90,7 @@ class RunConfig:
             raise ValueError(f"unknown config keys: {sorted(unknown)}")
         d = dict(d)
         d["paths"] = Paths(**d["paths"])
-        for key in ("arms", "budgets_pct", "class_weights"):
+        for key in ("arms", "budgets_pct", "class_weights", "loss_class_weights"):
             if d.get(key) is not None:
                 d[key] = tuple(d[key])
         return cls(**d)

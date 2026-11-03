@@ -63,7 +63,7 @@ def ce(out, target):
 
 def config(root, out):
     return RunConfig(experiment="t", seed=0, arms=("random", "entropy", "kcenter"), epochs=2, rho=0.0,
-                     background="include", aggregation="mean",
+                     background="include", aggregation="mean", loss_class_weights=None,
                      paths=Paths(str(root), "unused", "unused", "unused", str(out)),
                      budgets_pct=(10, 20, 30), batch=2, crop=8, tile_size=16, amp_train=False, amp_pool=False,
                      workers=0, checkpoint_every=2)
@@ -147,6 +147,7 @@ epochs: 5
 rho: 0.0
 background: include
 aggregation: mean
+loss_class_weights: null
 paths: {data: d, bright_root: b, manifest: m, init_checkpoint: c, out: o}
 """
     (tmp_path / "run.yaml").write_text(yaml_text)
@@ -164,6 +165,15 @@ paths: {data: d, bright_root: b, manifest: m, init_checkpoint: c, out: o}
         RunConfig.from_dict({**d, "rho": 0.5})                       # rho > 0 needs source tiles
     with pytest.raises(ValueError):
         RunConfig.from_dict({**d, "aggregation": "weighted"})        # needs class weights
+    with pytest.raises(ValueError):
+        RunConfig.from_dict({**d, "loss_class_weights": [1, 2, 3]})  # four classes
+    with pytest.raises(ValueError):
+        RunConfig.from_dict({**d, "loss_class_weights": [1, 2, 3, 0]})
+    weighted = RunConfig.from_dict({**d, "loss_class_weights": [0.75, 2.7, 10.7, 6.6]})
+    assert weighted.loss_class_weights == (0.75, 2.7, 10.7, 6.6) and weighted.config_hash() != cfg.config_hash()
+    (tmp_path / "noloss.yaml").write_text(yaml_text.replace("loss_class_weights: null\n", ""))
+    with pytest.raises(TypeError):
+        RunConfig.load(tmp_path / "noloss.yaml")                    # P1 decision: no default
 
 
 @needs_bright
@@ -188,6 +198,7 @@ epochs: 2
 rho: 0.0
 background: include
 aggregation: mean
+loss_class_weights: null
 budgets_pct: [10, 20, 30]
 batch: 2
 crop: 16

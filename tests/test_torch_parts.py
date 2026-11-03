@@ -74,3 +74,41 @@ def test_bright_loss_with_localisation_head():
     loss = BrightLoss(BRIGHT_ROOT)(out, target)
     loss.backward()
     assert torch.isfinite(loss) and out["loc"].grad is not None
+
+
+def test_inverse_sqrt_frequency_weights_by_hand():
+    from bright_al.models import inverse_sqrt_frequency_weights
+    w = np.array(inverse_sqrt_frequency_weights([900, 90, 9, 1]))   # f = .9, .09, .009, .001
+    f = np.array([0.9, 0.09, 0.009, 0.001])
+    np.testing.assert_allclose(w, 1 / (np.sqrt(f) * np.sqrt(f).sum()))
+    assert np.isclose((f * w).sum(), 1) and np.isclose(w[3] / w[1], np.sqrt(90))
+    with pytest.raises(ValueError):
+        inverse_sqrt_frequency_weights([1, 2, 3])
+
+
+def test_source_pixel_counts_belong_to_the_source_tile_list():
+    import hashlib
+    import json
+    from pathlib import Path
+    from bright_al.models import inverse_sqrt_frequency_weights
+    splits = Path(__file__).resolve().parents[1] / "splits"
+    doc = json.loads((splits / "source_pixel_counts.json").read_text(encoding="utf-8"))
+    assert doc["source_tiles_sha256"] == hashlib.sha256((splits / "source_tiles.txt").read_bytes()).hexdigest()
+    assert sum(doc["pixel_counts"]) == doc["tiles"] * 1024 * 1024 == 1958 * 1024 * 1024
+    w = inverse_sqrt_frequency_weights(doc["pixel_counts"])
+    assert max(w) == w[2]                                           # damaged is the rarest source class
+
+
+@needs_bright
+def test_bright_loss_class_weights_change_only_the_damage_ce():
+    import torch.nn.functional as F
+    from bright_al.models import BrightLoss
+    torch.manual_seed(0)
+    dam, target = torch.randn(2, 4, 8, 8), torch.randint(0, 4, (2, 8, 8))
+    target[0, :2] = 255
+    w = (0.5, 1.0, 4.0, 2.0)
+    diff = BrightLoss(BRIGHT_ROOT, w)({"dam": dam}, target) - BrightLoss(BRIGHT_ROOT)({"dam": dam}, target)
+    expected = F.cross_entropy(dam, target, weight=torch.tensor(w), ignore_index=255) \
+        - F.cross_entropy(dam, target, ignore_index=255)
+    torch.testing.assert_close(diff, expected)
+    assert abs(float(expected)) > 1e-3                               # the weights really change the loss

@@ -35,7 +35,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 | Ayar | Değer | Gerekçe |
 |---|---|---|
 | Model | DamageFormer. Başlangıç: `ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth`, katı (strict) yükleme | ROADMAP Bölüm 3. U-Net yalnız zero-shot kontrol olarak raporlanır |
-| Kayıp | BRIGHT kaybı: hasar CE + 0,75 × hasar Lovász + konum CE + 0,5 × konum Lovász. Dört terimde de 255 yok sayılır. Konum hedefi hasar maskesinden türetilir | BRIGHT'ın hasar CE teriminde `ignore_index` yok; maskeli eğitimde şart |
+| Kayıp | BRIGHT kaybı: hasar CE + 0,75 × hasar Lovász + konum CE + 0,5 × konum Lovász. Dört terimde de 255 yok sayılır. Konum hedefi hasar maskesinden türetilir. Hasar CE'sine sınıf ağırlığı P1'de seçilir (Bölüm 4) | BRIGHT'ın hasar CE teriminde `ignore_index` yok; maskeli eğitimde şart. BRIGHT sınıf ağırlığı kullanmıyor |
 | Optimizer | AdamW, öğrenme oranı 1e-4, ağırlık azaltma 5e-3, sabit öğrenme oranı | BRIGHT'ın one-shot ince ayar betiğiyle aynı (zamanlayıcı yok) |
 | Turlar arası | Model, optimizer ve AMP ölçekleyicisi bir önceki turdan devam eder (warm-start) | ROADMAP Bölüm 3 |
 | Hassasiyet | Eğitim ve havuz tahmini fp16 (AMP); test değerlendirmesi fp32 | F2: fp16 eğitimi 2,9 kat hızlı. Bina etiketleri fp32 ile %99,95 aynı. Birincil ölçüt F2'deki alt sınırla aynı hassasiyette ölçülür |
@@ -73,12 +73,15 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 
 | Karar | Adaylar | Nerede | Seçim ölçütü |
 |---|---|---|---|
-| Eğitim miktarı E | 2, 5, 10 | Noto, 2 tohum | 3. turdaki (N_L = 2.540) Noto test yıkılmış recall'ı, tohum ortalaması. Bir aday daha ucuz bir adaydan 2 puandan az iyiyse ucuz olan seçilir |
-| Kaynak karışımı ρ | 0; 0,5 | Noto, aynı ızgara (E × ρ × 2 tohum) | Aynı ölçüt; fark 2 puandan azsa ρ = 0 |
-| Arka plan pikselleri | Kayba dahil (varsayılan) / yok say | Noto, seçilen E ve ρ ile, 2 tohum | Aynı ölçüt; fark 2 puandan azsa varsayılan kalır |
+| Eğitim miktarı E | 2, 5, 10 | Noto, 3 tohum | 3. turdaki (N_L = 2.540) Noto test yıkılmış recall'ı, tohum ortalaması. Bir aday daha ucuz bir adaydan 2 puandan az iyiyse ucuz olan seçilir |
+| Kaynak karışımı ρ | 0; 0,5 | Noto, aynı ızgara (E × ρ × 3 tohum) | Aynı ölçüt; fark 2 puandan azsa ρ = 0 |
+| Arka plan pikselleri | Kayba dahil (varsayılan) / yok say | Noto, seçilen E ve ρ ile, 3 tohum | Aynı ölçüt; fark 2 puandan azsa varsayılan kalır |
+| Kayıpta sınıf ağırlığı | Yok (varsayılan, BRIGHT) / ters karekök sıklık | Noto, seçilen E, ρ ve arka plan ile, 3 tohum | Aynı ölçüt; fark 2 puandan azsa varsayılan kalır |
 | Bina düzeyine aktarım | Ortalama olasılık (varsayılan) / çoğunluk oyu / sınıf ağırlıklı oy | Noto'nun bina etiketli 70 karosu, Noto'yu görmemiş hazır DamageFormer modeliyle (yalnız tahmin, eğitim yok) | Bina düzeyi makro F1; fark 1 puandan azsa varsayılan kalır |
 
-- **Sınıf ağırlıklı oy:** Her pikselin oyu, o sınıfın kaynak karolardaki (`splits/source_tiles.txt`) piksel sıklığının tersiyle ağırlıklandırılır. Türkiye ve Noto etiketleri bu sıklığa girmez.
+- **Sınıf ağırlıklı oy:** Her pikselin oyu, o sınıfın kaynak karolardaki (`splits/source_tiles.txt`) piksel sıklığının tersiyle ağırlıklandırılır. Türkiye ve Noto etiketleri bu sıklığa girmez. Ağırlıklar (hasarsız, hasarlı, yıkılmış) = (0,0454; 0,6876; 0,2671).
+- **Kaynak piksel sayımı (P0, 4 Kasım):** `splits/source_pixel_counts.json`, `scripts/count_source_pixels.py` ile Zenodo v2.4 `target.zip`'ten. 1.958 karo, 2.053.111.808 piksel: arka plan %91,52, hasarsız %6,86, hasarlı %0,45, yıkılmış %1,17. Dosya, karo listesinin SHA-256'sını taşır. Bütün sınıf ağırlıkları bu sayımdan türetilir.
+- **Kayıpta sınıf ağırlığı (P0'da eklendi, 4 Kasım):** Yalnız hasar CE terimine uygulanır; Lovász ve konum terimleri değişmez. Ağırlık w_c ∝ 1/√f_c (f_c: kaynak piksel sıklığı), piksel ağırlıklı ortalaması 1 olacak biçimde: (arka plan, hasarsız, hasarlı, yıkılmış) = (0,750; 2,738; 10,661; 6,644). Düz ters sıklıkta en büyük/en küçük oranı 202 olurdu; az etiketle ince ayarda bu kadar büyük ağırlıklar eğitimi kararsızlaştırabilir, karekök oranı 14'e indirir. Arka plan yok sayılırsa arka plan ağırlığı kullanılmaz. Neden eklendi: P0 deneme koşusunda ince ayarlı modeller hiç yıkılmış bina bulamadı.
 - **Aktarım kararı neden Noto'da (P0'da değişti, 3 Kasım):** F3'te bu karar Türkiye dışı olayların doğrulama karolarında verilecekti. P0'da kaynaktan kontrol edildi: BRIGHT'ın doğrulama listeleri (`standard_ML/val`), 2026 yarışmasının holdout listesiyle aynı ve bu karoların hiçbirinde bina etiketi yok. Kontrol 14 olayın hepsinde, sabitlenen BRIGHT commit'indeki listelerle yapıldı. Bu yüzden bina düzeyi ölçüm orada yapılamıyor. Diğer olayların eğitim ve test karoları ise hazır modellerin eğitiminde kullanıldı. Bina etiketi olan ve modelin hiç görmediği tek veri, Noto'yu görmemiş modelle Noto. Böylece P1'in bütün kararları vekil hedefte veriliyor.
 - **Kötüleşme kontrolü (ROADMAP P1):** Seçilen ayarla, her turda ince ayarlı model Noto testinde zero-shot modelden kötü olmamalı (yıkılmış recall ve makro F1). Kötüyse ρ = 0,5 seçeneği yeniden değerlendirilir.
 - **Eşik gerekçesi:** 2 puan, Noto testindeki 169 yıkılmış binada binom belirsizliğinin altında kalan farkların karar değiştirmemesi için konuldu. Eşitlikte daha ucuz ya da varsayılan seçenek seçilir.
@@ -127,7 +130,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 - **Birincil ölçüt:** %5 bütçede, test bloklarındaki binalarda yıkılmış recall (fp32, ROADMAP Bölüm 5'teki bina tahmini).
 - **Her tur değerlendirilir.** Eğriler ve AULC çıkarılır. AULC, yıkılmış recall eğrisinin %1–%5 arasındaki alanıdır: yamuk kuralıyla hesaplanır ve 4'e bölünür, yani recall biriminde verilir.
 - **Alt sınır:** zero-shot model, aynı kodla. F2'de DamageFormer'ın yıkılmış recall'ı 0,007 çıktı.
-- **Üst sınır:** Bütün havuzla ince ayar: bir epoch, 84.668 örnek, 3 tohum. Aynı eğitim ayarları (Bölüm 2), aynı kırpıntı kuralı.
+- **Üst sınır:** Bütün havuzla ince ayar: 3 epoch (254.004 örnek), 3 tohum. Aynı eğitim ayarları (Bölüm 2, P1'de seçilen kayıp dahil), aynı kırpıntı kuralı. Üst sınır, 3. epoch sonundaki modeldir. Her epoch sonundaki test sonucu yalnız kayıt için tutulur, seçim için kullanılmaz. Neden 3 epoch (P0 kararı, 4 Kasım): tek epoch'ta her bina bir kez görülüyor; üst sınırın az eğitilmiş kalma riski var.
 - **Blok bootstrap (ROADMAP Bölüm 6):**
   - 10.000 yeniden örnekleme, sabit bootstrap tohumu 0.
   - Yıkılmış recall için örneklenen birim, yıkılmış içeren 23 test bloğudur. Yıkılmış içermeyen bloklar bu ölçüte katkı vermez (F1'deki yeterlilik kuralıyla aynı). Diğer ölçütlerde 34 bloğun hepsi örneklenir.
@@ -163,7 +166,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
   - Mekanizma ModDrop'taki (Neverova vd., 2016) modalite başına Bernoulli düşürmedir.
 - **Bütün havuzla (G3):**
   - K1, P1'deki üst sınır modelidir.
-  - K2 ve K3 aynı miktarda eğitilir (bir epoch).
+  - K2 ve K3 aynı miktarda eğitilir (3 epoch).
   - K4, K1 modeli test sırasında optik sıfırlanarak ölçülür.
 - **%5 bütçede (G7):**
   - K1, K2 ve K3, aynı tohumdaki rastgele kolun %5'lik etiket kümesiyle, zero-shot modelden tek seferde yeniden eğitilir.
@@ -177,33 +180,37 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
   - Gerekçe: Testteki 450 yıkılmışta, %50 civarı recall için tek kolun binom yarı genişliği yaklaşık ±4,6 puan. 3 puan, bu ölçüm hassasiyetinin altındaki farkları "yakın" sayar.
 
 ## 9. Tam koşu matrisi ve GPU saati
-**Kullanılan oranlar (F2):**
-- Eğitim: örnek başına 0,233 sn (DamageFormer, fp16, batch 4). Veri okuma dahil değil.
-- Test değerlendirmesi: karo başına 0,729 sn (fp32, duvar saati).
-- Havuz geçişi: karo başına 0,407 sn (fp16). Bu bir tahmin: fp16 GPU süresi + fp32'de ölçülen GPU dışı süre.
+**Kullanılan oranlar (P0 deneme koşusu, 3 Kasım; `scripts/estimate_gpu_hours.py`):**
+- Eğitim: örnek başına 0,261 sn (DamageFormer, fp16, batch 4; gerçek kırpıntı ve veri okuma dahil).
+- Test değerlendirmesi: karo başına 0,905 sn (fp32, bina özetleri dahil).
+- Havuz geçişi ve seçim: karo başına 0,328 sn (fp16, öznitelikler dahil).
+- F3'teki ilk tahmin F2 oranlarıyla yapılmıştı; betikte `--rates f2` ile hâlâ hesaplanabilir.
 
 **Varsayımlar:**
-- Noto testi 18 karo varsayıldı; P0'daki bölmede 14 karo çıktı. 18 karoyla hesap temkinli kalıyor: fark 0,03 kota saati (asgari 75,10 yerine 75,07), bu yüzden tablo değiştirilmedi. Aktarım kararı P0'da Noto'nun 70 karosuna taşındı; tablodaki 2.028 karoluk satır üst sınır olarak bırakıldı.
 - %30 ek pay.
 - Koşular ikişer ikişer yan yana: iki GPU'da 1,82 kat iş hızı ölçüldü. Kota duvar saatiyle 1× düşüyor.
 - Haftalık kota 30 saat.
 - Tablo, en pahalı aday olan E = 10 ile hesaplandı.
+- Noto testi 14 karo (P0 bölmesi). Bina düzeyine aktarım kararı Noto'nun 70 karosunda, yalnız tahminle.
+
+**P0 kararları (4 Kasım, Emirhan onayıyla):** GPU, projeden kısma gerekçesi olmayacak. Bu yüzden üst sınır ve RQ3'ün bütün havuz koşulları 3 epoch; Noto'daki bütün P1 kararları 3 tohum; kayıpta sınıf ağırlığı P1'e beşinci ayar olarak eklendi (Bölüm 4). Hedef asgari plan değil, bütün plan.
 
 | Plan | Deney | Eğitim örneği | T4 saati | %30 paylı | Kota saati (ikili) | Kümülatif kota saati |
 |---|---|---|---|---|---|---|
-| Asgari | P1 alt sınır: zero-shot, test | 0 | 0,0 | 0,1 | 0,0 | 0,0 |
-| Asgari | P1 üst sınır: bütün havuz, 3 tohum | 254.004 | 16,6 | 21,6 | 11,9 | 11,9 |
-| Asgari | P1 bina düzeyine aktarım: kaynak olaylarda tahmin | 0 | 0,4 | 0,5 | 0,3 | 12,2 |
-| Asgari | P1 Noto vekil hedef: 3 E × 2 ρ × 2 tohum | 323.840 | 21,1 | 27,5 | 15,1 | 27,3 |
-| Asgari | P1 Noto arka plan maskesi: 2 tohum | 90.800 | 5,9 | 7,7 | 4,2 | 31,5 |
-| Asgari | P3 çekirdek: 3 kol × 3 tohum, %1→%5 | 717.780 | 50,1 | 65,2 | 35,8 | 67,3 |
-| G1 | Tohum 4 ve 5 | 478.520 | 33,4 | 43,4 | 23,9 | 91,2 |
-| G2 | Hibrit kol, 3 tohum | 230.790 | 16,3 | 21,2 | 11,6 | 102,8 |
-| G3 | RQ3 bütün havuz: K2, K3 × 3 tohum | 508.008 | 33,5 | 43,5 | 23,9 | 126,7 |
-| G4 | %7,5–%20 bütçeleri: 3 kol × 3 tohum | 720.000 | 50,4 | 65,5 | 36,0 | 162,7 |
-| G5 | RQ2 küçültülmüş: 3 havuz × 1 tohum | 300.000 | 19,7 | 25,6 | 14,1 | 176,8 |
-| G6 | %5'te sıfırdan eğitim: 3 kol × 3 tohum | 768.600 | 50,2 | 65,3 | 35,9 | 212,7 |
-| G7 | RQ3 %5'te: K1–K3 yeniden eğitim × 3 tohum | 768.600 | 50,4 | 65,5 | 36,0 | 248,7 |
+| Asgari | P1 alt sınır: zero-shot, test | 0 | 0,1 | 0,1 | 0,0 | 0,0 |
+| Asgari | P1 üst sınır: bütün havuz, 3 epoch × 3 tohum | 762.012 | 55,4 | 72,1 | 39,6 | 39,6 |
+| Asgari | P1 bina düzeyine aktarım: Noto'yu görmemiş modelle Noto'da tahmin | 0 | 0,0 | 0,0 | 0,0 | 39,7 |
+| Asgari | P1 Noto vekil hedef: 3 E × 2 ρ × 3 tohum | 485.760 | 35,4 | 46,1 | 25,3 | 65,0 |
+| Asgari | P1 Noto arka plan maskesi: 3 tohum | 136.200 | 9,9 | 12,9 | 7,1 | 72,0 |
+| Asgari | P1 Noto kayıpta sınıf ağırlığı: 3 tohum | 136.200 | 9,9 | 12,9 | 7,1 | 79,1 |
+| Asgari | P3 çekirdek: 3 kol × 3 tohum, %1→%5 | 717.780 | 55,7 | 72,4 | 39,8 | 118,9 |
+| G1 | Tohum 4 ve 5 | 478.520 | 37,1 | 48,3 | 26,5 | 145,4 |
+| G2 | Hibrit kol, 3 tohum | 230.790 | 18,0 | 23,5 | 12,9 | 158,3 |
+| G3 | RQ3 bütün havuz: K2, K3 × 3 epoch × 3 tohum | 1.524.024 | 111,2 | 144,6 | 79,4 | 237,8 |
+| G4 | %7,5–%20 bütçeleri: 3 kol × 3 tohum | 720.000 | 55,9 | 72,7 | 39,9 | 277,7 |
+| G5 | RQ2 küçültülmüş: 3 havuz × 1 tohum | 300.000 | 22,1 | 28,7 | 15,8 | 293,5 |
+| G6 | %5'te sıfırdan eğitim: 3 kol × 3 tohum | 768.600 | 56,3 | 73,1 | 40,2 | 333,7 |
+| G7 | RQ3 %5'te: K1–K3 yeniden eğitim × 3 tohum | 768.600 | 56,4 | 73,3 | 40,3 | 374,0 |
 
 **Sayım ayrıntıları:**
 - **P3 çekirdeği, tohum başına:**
@@ -213,14 +220,12 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 - **G4:** Her kol ve tohum için 4 tur ekler; bu bütçelerde her tur 20.000 örnekle sınırlı.
 
 **Sonuç:**
-- **Asgari plan:** Yaklaşık 67 kota saati, yani haftalık kotanın 2,2 haftası. P3'e ayrılan Ocak–Nisan 2027 döneminde kotaya rahatça sığıyor.
-- **Bütün genişletmelerle:** Yaklaşık 249 kota saati (8,3 hafta). Bu hesap kâğıt üzerinde. Genişletmeler yine de ROADMAP Bölüm 2'deki sırayla eklenir; kota yetmezse sondan kesilir.
-- **P0 deneme koşusunda ölçülen oranlarla (3 Kasım, `--rates p0`):**
-  - Eğitim 0,261 sn/örnek (F2'ye göre +%12; gerçek kırpıntı ve veri okuma dahil). Test 0,905 sn/karo (+%24; bina özetleri dahil). Havuz geçişi ve seçim 0,328 sn/karo (−%19).
-  - Asgari plan 75,1, bütün genişletmeler 277,5 kota saati (%30 paylı). Paysız ihtiyaç 57,8 / 213,5; yani F3'teki %30 payın yaklaşık yarısı kullanıldı.
-  - İkisi de 12 aylık süreye ve haftalık kotaya rahatça sığıyor (bütün genişletmeler 9,3 hafta).
-- **E'ye göre P3 çekirdeği:** E = 2'de 17,8, E = 5'te 38,3, E = 10'da 50,1 T4 saati (pay hariç).
-- **Oturum sınırı (12 saat):** En uzun tek eğitim, bütün havuzla bir epoch ve yaklaşık 5,5 saat. Bütün eğitimler bu sınırın altında. Kaldığı yerden devam yine de her koşuda kullanılır.
+- **Asgari plan:** 118,9 kota saati, yani haftalık kotanın 4,0 haftası.
+- **Bütün plan:** 374,0 kota saati (12,5 hafta). Ocak–Nisan 2027'deki yaklaşık 17 haftaya yalnız Kaggle kotasıyla sığıyor. Genişletmeler ROADMAP Bölüm 2'deki sırayla eklenir.
+- **Önceki hesaplar:** F3'te F2 oranlarıyla 67 / 249; P0 oranlarıyla 75,1 / 277,5. Farkın yaklaşık 79 saati 3 epoch'tan (üst sınır ve G3), 18 saati Noto'daki üçüncü tohumla sınıf ağırlığı satırından geliyor.
+- **Yedek hesaplama:** Kota darboğaz olursa Colab (Google AI Pro, ayda 200 işlem birimi). Bir işlem biriminin saat karşılığı resmi olarak yazılmıyor; ölçülmeden plana katılmaz.
+- **E'ye göre P3 çekirdeği:** E = 2'de 19,5, E = 5'te 42,5, E = 10'da 55,7 T4 saati (pay hariç).
+- **Oturum sınırı (12 saat):** En uzun tek eğitim, 3 epoch'luk üst sınır: tohum başına yaklaşık 18,4 saat (254.004 × 0,261 sn). G3 koşuları da aynı uzunlukta. Bunlar iki oturuma bölünür; kaldığı yerden devam (her 500 batch'te checkpoint) bunun için var. Diğer bütün eğitimler tek oturuma sığıyor.
 - **Çıktı alanı (20 GB):** Her koşunun yalnız son tam checkpoint'i (793 MB) tutulur. Turların model ağırlıkları değil, bina düzeyi tahminleri saklanır.
 
 ## 10. Kayıt
