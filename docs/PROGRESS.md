@@ -6,7 +6,7 @@
 | F1 Veri pilotu | Bitti (onaylandı) | 1 Kas | Sayılar doğrulandı; bölme, manifest ve harita hazır (`data_summary.md`) |
 | F2 Hesaplama pilotu | Bitti (onaylandı) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
 | F3 Deney protokolü | Bitti (onaylandı) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
-| F4 Proje yönetimi | Devam ediyor | 3–5 Kas | |
+| F4 Proje yönetimi | Bitti (onay bekliyor) | 3 Kas | `project_management.md`. Açık iki madde: kurum olanakları ve yeni proje çıktısı (Emirhan) |
 | F5 Form metinleri | Bekliyor | 3–5 Kas | 1. parça 3 Kas akşamı, 2. parça 5 Kas akşamı danışmana |
 | F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
 | F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
@@ -73,3 +73,9 @@
   - RQ2 küçültüldü.
   - Asgari plan yaklaşık 67 kota saati (2,2 hafta); bütün genişletmelerle 249 saat (8,3 hafta).
 - **3 Kas 2026:** F3 onaylandı. Onaydan önceki taramada, 2 Kasım'daki karo okuma düzeltmesinin testi olmadığı görüldü; test eklendi (eski kodla düşüyor). F4 başladı.
+- **3 Kas 2026:** F4 proje yönetimi yazıldı (`project_management.md`):
+  - Takvim kararı: Formda bütün araştırma göreli aylarla (Ay 1–12) yazılır; projenin bitirme projesi olduğu ve Kasım 2026'da başladığı formun 5. bölümünde açıkça belirtilir.
+  - Beş iş paketi örtüşmeden 12 ayı dolduruyor; katkılar 15/15/40/20/10. En yoğun dönemde haftalık kotanın en fazla %28'i kullanılıyor.
+  - Risk tablosu iş paketlerine bağlandı (8 risk). F1–F2'de giderilen riskler çıkarıldı.
+  - Bütçe 8.500 TL: bulut GPU aboneliği 4 ay (4.000 TL) ve 1 TB harici disk (4.500 TL). Fiyatlar 3 Kasım'da kaynağından görüldü; harcama 2027'de olacağı için fiyat payı eklendi.
+  - Bütün sayılar GPU betiğiyle ve aritmetikle otomatik olarak karşılaştırıldı.

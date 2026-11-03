@@ -280,6 +280,8 @@ Takvim 1 Kasım'da sıkıştırıldı; güncel tarihler aşağıda ve `PROGRESS.
 - **Yaygın etki:** üç kategori (bilimsel, ekonomik/sosyal, yeni proje).
 - **Araştırma olanakları:** kişisel bilgisayar, bulut GPU, açık veri ve kod.
 
+**F4 sonucu (3 Kasım):** `project_management.md`. Beş iş paketi (Ay 1–12), sekiz risk, 8.500 TL bütçe, yaygın etki.
+
 ### F5 · Form metinleri (3–5 Kasım)
 Bölüm numaraları indirilen formdan alınır. Danışmana iki parça halinde gider:
 - **1. parça (3 Kasım akşamı):** özet, amaç, özgün değer, literatür, kaynakça. Kaynakça bilerek erken gider.
@@ -315,9 +317,9 @@ Takip edilir.
 
 ## 10. Bölüm B: Proje yürütme (Kasım 2026 – 2027)
 
-2209-A proje süresi sonuçların ilanından itibaren 12 aydır; ilan muhtemelen Mayıs 2027'de. Bitirme kapsamındaki çalışma Kasım 2026'da başlar. İlandan önce yapılan işler başvuruda ön çalışma olarak anlatılır.
+2209-A proje süresi sonuçların ilanından itibaren 12 aydır; ilan muhtemelen Mayıs 2027'de. Bitirme kapsamındaki çalışma Kasım 2026'da başlar.
 
-Fazların yanındaki iş paketi eşlemesi taslaktır; F4'te kesinleşir.
+**F4 kararı (3 Kasım):** Formdaki çalışma takvimi bütün araştırmayı göreli aylarla (Ay 1–12) kapsar. Formun 5. bölümünde projenin aynı zamanda bitirme projesi olduğu ve çalışmaların Kasım 2026'da başladığı açıkça yazılır. Başvurudaki ön çalışma F1–F2 sonuçlarıdır. İş paketleri, aylar ve başarı ölçütleri `project_management.md`'de.
 
 ### P0 · Altyapı (Kasım – Aralık 2026) → İP1
 - Veri yükleyici, manifest ve eğitim maskesi üretimi (Bölüm 5)
@@ -332,7 +334,7 @@ Fazların yanındaki iş paketi eşlemesi taslaktır; F4'te kesinleşir.
 
 **Bitti:** Eğitim → tahmin → bina ölçümü → kayıt zinciri tek komutla çalışıyor. Ölçüm modülü oyuncak örnekte doğru.
 
-### P1 · Başlangıç çizgileri (Aralık 2026) → İP1
+### P1 · Başlangıç çizgileri (Aralık 2026) → İP2
 - Alt sınır: sıfır örnekli model, bizim test bloklarımızda
 - Üst sınır: aday havuzunun tamamıyla ince ayar
 - Bina düzeyine aktarım yöntemi ve arka plan maskesi kararı: Türkiye dışı olayların doğrulama verisinde verilir ve dondurulur
@@ -340,7 +342,7 @@ Fazların yanındaki iş paketi eşlemesi taslaktır; F4'te kesinleşir.
 
 **Bitti:** Alt ve üst sınır belli. Aktarım yöntemi donduruldu.
 
-### P2 · Kaynak havuzları, keşif (genişletme 5) → başvuruda ek analiz
+### P2 · Kaynak havuzları, keşif (genişletme 5) → İP4 (ek analiz)
 Bölüm 7'deki tasarım. **Bitti:** Havuz farkları ve havuz özellikleri tablosu raporlandı.
 
 ### P3 · Aktif öğrenme, ana deney (Ocak – Nisan 2027) → İP3
@@ -368,19 +370,7 @@ Bölüm 7'deki dört koşul. **Bitti:** Her koşul ayrı satırda; eğitim girdi
 
 ## 11. Riskler ve B planları
 
-| Risk | Olasılık | B planı |
-|---|---|---|
-| Aktif öğrenme rastgeleyi geçemez | Orta–yüksek: xBD'de belirsizlik tabanlı yöntemler rastgeleyi geçemedi (Dankers 2023) | Eşit koşullu karşılaştırma yine raporlanır; olumsuz sonuç da katkıdır. Başvuruda bu karışık önceki kanıt, sorunun neden hâlâ açık olduğunun gerekçesi olarak yazılır |
-| İş yükü tahmini düşük kalır | Orta | F3'teki tam koşu matrisi ve %30 pay. Genişletmeler sondan kesilir; asgari plan korunur |
-| GPU süresi yetmez | Orta | Kırpma ve batch küçültülür, Colab yedeği, genişletmeler kesilir |
-| Testte yıkılmış bina veya bağımsız blok az | Düşük–orta | Bölme F1'de yeniden tasarlanır; olmuyorsa sınırlılık yazılır |
-| Yalnız deprem havuzu çok ince | Yüksek | RQ2 keşif amaçlı; havuz özellikleri tablosu ve açık sınırlılık |
-| Soğuk başlangıç | Orta | Hibrit kol tetiklenir; başlangıçtaki yıkılmış sayısı her tohum için raporlanır |
-| Hazır model yüklenmez veya tutarsız | Düşük | Hazır U-Net modeli ya da kısa bir U-Net eğitimi |
-| Az etiketle ince ayarda model kaynak bilgisini unutur, sıfır örnekli modelden kötüleşir | Orta | Kaynak karolarla karışık ince ayar ve eğitim miktarı kuralı, P1'de vekil hedefte (Noto) seçilir |
-| Coğrafi sızıntı | Düşük | Tampon bölge ve manifest kontrolü |
-| Lisans kısıtı | Düşük | Ticari olmayan kullanım, atıf, veri yeniden dağıtılmaz |
-| Çok yakın bir çalışma yayımlanır. Sıralı hasar sınıfları için aktif öğrenme yöntemi U2AL (Bonn Üniversitesi) yayın sürecinde; verisi henüz bilinmiyor | Düşük–orta | 10 Kasım'dan önce yeniden aranır. Farkımız: optik + SAR, deprem hedefi, coğrafi bloklu test, bina birimli bütçe |
+F4'te iş paketlerine bağlanarak güncellendi. Güncel tablo ve çıkarılan riskler `project_management.md` Bölüm 2'de.
 
 ---
 
