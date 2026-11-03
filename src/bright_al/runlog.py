@@ -54,7 +54,7 @@ def rebuild_experiments(out: Path) -> pd.DataFrame:
     frame = pd.DataFrame(rows).reindex(columns=EXPERIMENT_COLUMNS)
     if len(frame):
         frame = frame.sort_values(["run_id", "arm", "round"], kind="stable")
-    tmp = Path(out) / "experiments.csv.tmp"
+    tmp = Path(out) / f"experiments.csv.{os.getpid()}.tmp"   # runs on two GPUs rebuild it concurrently
     frame.to_csv(tmp, index=False)
     os.replace(tmp, Path(out) / "experiments.csv")
     return frame

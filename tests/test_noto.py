@@ -75,3 +75,61 @@ def test_zero_shot_miou_uses_every_noto_tile_with_pixel_labels(tmp_path):
     for _ in range(2):
         pc.update(target, pred)
     assert r["n_tiles"] == 2 and r["miou_all_tiles"] == round(100 * pc.miou(), 2)
+
+
+# ---- proxy grid and decision rules ----------------------------------------------------------------------------
+PATHS = {"data": "d", "bright_root": "b", "manifest": "m", "init_checkpoint": "c", "out": "o",
+         "source_tiles": "s.txt", "source_data": "sd"}
+
+
+def grid_frame(cell_recall: dict, seeds=(0, 1, 2), background="include", loss_weighted=False, round_=2) -> pd.DataFrame:
+    rows = [{"epochs": e, "rho": r, "background": background, "loss_weighted": loss_weighted, "seed": s,
+             "round": round_, "recall_destroyed": v + 0.01 * (s - 1), "macro_f1": 0.5}       # seed noise averages out
+            for (e, r), v in cell_recall.items() for s in seeds]
+    return pd.DataFrame(rows)
+
+
+def test_proxy_config_and_cost():
+    from bright_al.noto import proxy_config, proxy_cost
+    cfg = proxy_config(1, 10, 0.5, PATHS, loss_class_weights=(1, 2, 3, 4))
+    assert cfg["experiment"] == "p1_noto_E10_rho0.5_include_lossw" and cfg["budgets_abs"] == [847, 1693, 2540]
+    assert cfg["arms"] == ["random"] and cfg["seed"] == 1
+    assert proxy_cost(cfg) == 8468 + 16928 + 20000                   # S rounded down to a multiple of 4
+    assert proxy_cost(proxy_config(0, 2, 0.0, PATHS)) == 1692 + 3384 + 5080
+    with pytest.raises(ValueError):
+        proxy_config(0, 5, 0.5, {k: v for k, v in PATHS.items() if not k.startswith("source")})  # rho > 0 needs sources
+
+
+def test_decide_grid_takes_the_cheapest_setting_within_two_points():
+    from bright_al.noto import decide_grid
+    cells = {(2, 0.0): 0.30, (2, 0.5): 0.31, (5, 0.0): 0.385, (5, 0.5): 0.39, (10, 0.0): 0.39, (10, 0.5): 0.40}
+    d = decide_grid(grid_frame(cells))
+    assert (d["epochs"], d["rho"]) == (5, 0.0) and d["scores"]["E10_rho0.5"] == pytest.approx(0.40)
+    cells[(5, 0.0)] = 0.379                                          # now 2.1 points below the best
+    assert (decide_grid(grid_frame(cells))["epochs"], decide_grid(grid_frame(cells))["rho"]) == (5, 0.5)
+    with pytest.raises(ValueError, match="seeds"):
+        decide_grid(grid_frame(cells, seeds=(0, 1)))                  # a seed is missing
+    with pytest.raises(ValueError, match="missing"):
+        decide_grid(grid_frame({k: v for k, v in cells.items() if k != (2, 0.0)}))
+
+
+def test_decide_option_and_worsening():
+    from bright_al.noto import decide_option, worsening
+    inc = grid_frame({(5, 0.0): 0.40})
+    ign = grid_frame({(5, 0.0): 0.42}, background="ignore")          # exactly 2 points better
+    d = decide_option(pd.concat([inc, ign]), "background", "include", "ignore", epochs=5, rho=0.0)
+    assert d["background"] == "ignore"
+    ign2 = grid_frame({(5, 0.0): 0.415}, background="ignore")
+    assert decide_option(pd.concat([inc, ign2]), "background", "include", "ignore", epochs=5, rho=0.0)["background"] == "include"
+    early = grid_frame({(5, 0.0): 0.05}, round_=0)
+    flags = worsening(pd.concat([early, inc]), {"recall_destroyed": 0.10, "macro_f1": 0.45}, epochs=5, rho=0.0)
+    assert [f["round"] for f in flags] == [0]
+
+
+def test_zero_shot_test_scores_only_test_buildings(tmp_path):
+    from bright_al.aggregation import Aggregator
+    from bright_al.noto import zero_shot_test
+    for t in (T1, T2):
+        make_tile(tmp_path, t)
+    m = zero_shot_test(FixedModel(), TileStore(tmp_path), manifest(), torch.device("cpu"), Aggregator(), workers=0)
+    assert m["n_buildings"] == 3 and m["recall_destroyed"] == 1.0    # T1 is the only test tile

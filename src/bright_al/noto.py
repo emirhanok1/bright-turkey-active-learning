@@ -73,3 +73,83 @@ def aggregation_report(model: torch.nn.Module, arch: str, store: TileStore, mani
             "matches_paper": miou == PAPER_MIOU.get(arch), "n_buildings": len(res.buildings),
             "n_labelled_tiles": len({r[0] for r in res.buildings}), "vote_weights": list(class_weights),
             "scores": scores, "decision": choose_aggregation({m: s["macro_f1"] for m, s in scores.items()})}
+
+
+# ---- P1 proxy experiments: E x rho grid, then background, then loss weights (protocol section 4) ----------------
+NOTO_BUDGETS = (847, 1693, 2540)        # same absolute label counts as Türkiye 1-3 %
+PROXY_EPOCHS, PROXY_RHOS, PROXY_SEEDS = (2, 5, 10), (0.0, 0.5), (0, 1, 2)
+DECISION_ROUND = 2                      # third round, N_L = 2,540
+TRAINING_MARGIN = 0.02                  # destroyed recall: a costlier or non-default option needs 2 points more
+
+
+def proxy_config(seed: int, epochs: int, rho: float, paths: dict, *, aggregation: str = DEFAULT_METHOD,
+                 class_weights=None, background: str = "include", loss_class_weights=None, workers: int = 2) -> dict:
+    """One Noto proxy run (random arm, 3 rounds) as a YAML-ready dict, validated by RunConfig."""
+    from .config import RunConfig
+    tag = f"E{epochs}_rho{rho:g}_{background}" + ("_lossw" if loss_class_weights is not None else "")
+    cfg = {"experiment": f"p1_noto_{tag}", "seed": seed, "arms": ["random"], "epochs": epochs, "rho": rho,
+           "background": background, "aggregation": aggregation, "class_weights": class_weights,
+           "loss_class_weights": None if loss_class_weights is None else list(loss_class_weights),
+           "budgets_abs": list(NOTO_BUDGETS), "workers": workers, "paths": dict(paths)}
+    RunConfig.from_dict(cfg)
+    return cfg
+
+
+def proxy_cost(cfg: dict) -> int:
+    """Training samples of the run (rounds 0-2), the balance key of the session runner."""
+    from .training import round_samples
+    return sum(round_samples(n, cfg["epochs"], 20_000, 4) for n in NOTO_BUDGETS)
+
+
+def zero_shot_test(model: torch.nn.Module, store: TileStore, manifest: SplitManifest, device: torch.device,
+                   aggregator: Aggregator, workers: int = 2) -> dict:
+    """Building metrics of the untrained model on the Noto test tiles: the baseline of the worsening check."""
+    from .splits import TEST
+    res = evaluate(model, store, manifest.tiles(TEST), manifest, device, amp=False, workers=workers, log_every=0)
+    return res.building_metrics(TEST, aggregator)
+
+
+def prefer_cheaper(scores: dict, order: list, margin: float = TRAINING_MARGIN):
+    """First option in cost/default order whose score is less than `margin` below the best score."""
+    best = max(scores.values())
+    return next(k for k in order if best - scores[k] < margin - _TOL)
+
+
+def _round_means(frame: pd.DataFrame, seeds=PROXY_SEEDS, round_: int = DECISION_ROUND, **fixed) -> pd.DataFrame:
+    sub = frame[frame["round"] == round_]
+    for col, value in fixed.items():
+        sub = sub[sub[col] == value]
+    g = sub.groupby(["epochs", "rho", "background", "loss_weighted"])
+    out = g.agg(recall=("recall_destroyed", "mean"), seeds=("seed", lambda s: tuple(sorted(s))))
+    bad = out[out.seeds != tuple(sorted(seeds))]
+    if len(bad):
+        raise ValueError(f"settings without exactly seeds {tuple(seeds)} at round {round_}:\n{bad}")
+    return out
+
+
+def decide_grid(frame: pd.DataFrame, seeds=PROXY_SEEDS) -> dict:
+    """E and rho from the grid: the cheapest E (then rho = 0) whose mean recall is within 2 points of the best."""
+    means = _round_means(frame, seeds, background="include", loss_weighted=False)
+    scores = {(int(e), float(r)): float(v) for (e, r, _, _), v in means.recall.items()}
+    missing = {(e, r) for e in PROXY_EPOCHS for r in PROXY_RHOS} - set(scores)
+    if missing:
+        raise ValueError(f"grid cells missing: {sorted(missing)}")
+    epochs, rho = prefer_cheaper(scores, [(e, r) for e in PROXY_EPOCHS for r in PROXY_RHOS])
+    return {"epochs": epochs, "rho": rho, "scores": {f"E{e}_rho{r:g}": s for (e, r), s in scores.items()}}
+
+
+def decide_option(frame: pd.DataFrame, column: str, default, alternative, seeds=PROXY_SEEDS, **fixed) -> dict:
+    """Default against one alternative under fixed settings: the alternative needs 2 points more recall."""
+    means = _round_means(frame, seeds, **fixed).reset_index()
+    scores = {v: float(means.loc[means[column] == v, "recall"].iloc[0]) for v in (default, alternative)}
+    return {column: prefer_cheaper(scores, [default, alternative]), "scores": scores}
+
+
+def worsening(frame: pd.DataFrame, zero_shot: dict, **setting) -> list[dict]:
+    """Rounds where the chosen setting's seed-mean destroyed recall or macro F1 falls below the untrained model."""
+    sub = frame
+    for col, value in setting.items():
+        sub = sub[sub[col] == value]
+    by_round = sub.groupby("round")[["recall_destroyed", "macro_f1"]].mean()
+    return [{"round": int(r), **{k: float(v) for k, v in row.items()}} for r, row in by_round.iterrows()
+            if row.recall_destroyed < zero_shot["recall_destroyed"] or row.macro_f1 < zero_shot["macro_f1"]]

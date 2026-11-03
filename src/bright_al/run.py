@@ -5,6 +5,7 @@ Re-running the same command resumes an interrupted run.
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -26,7 +27,9 @@ def load_index(manifest: SplitManifest, store: TileStore, cache_dir: Path) -> Bu
         return BuildingIndex(pd.read_csv(cache, dtype={"tile": str, "split": str, "city": str, "block": str}))
     index = BuildingIndex.build(manifest, (store.labels(t) for t in manifest.tiles() if store.has_labels(t)))
     cache_dir.mkdir(parents=True, exist_ok=True)
-    index.frame.to_csv(cache, index=False)
+    tmp = cache.with_name(f"{cache.name}.{os.getpid()}.tmp")   # a concurrent run never reads half a file
+    index.frame.to_csv(tmp, index=False)
+    os.replace(tmp, cache)
     return index
 
 

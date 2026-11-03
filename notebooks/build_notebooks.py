@@ -274,9 +274,79 @@ print("DECISION:", report["decision"])
 print(json.dumps(report, indent=2))''',
 ]
 
+
+def p1_noto_grid(seed: int) -> list[str]:
+    """Noto proxy grid of one seed: 6 runs (E x rho) on the two GPUs of one Kaggle session."""
+    return [
+        f"""# P1 · Noto vekil hedef ızgarası, tohum {seed}
+
+Eğitim miktarı E ∈ {{2, 5, 10}} × kaynak karışımı ρ ∈ {{0; 0,5}}: 6 koşu, yalnız rastgele seçim, 847 → 1.693 → 2.540 etiketli bina. Başlangıç modeli Noto'yu görmemiş DamageFormer. Karar üç tohumun (`s0`, `s1`, `s2`) sonuçlarıyla, protokol Bölüm 4'teki kuralla verilir.
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → Your Datasets → `bright-v24-turkey-noto` **ve** `bright-v24-sources` (ikisi de).
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**. Tahmini süre 7–8 saat; 11 saatte kendiliğinden durur, çıktı kaybolmaz.
+
+**Ne yapar:**
+- Önce eğitilmemiş modelin Noto testindeki bina sonuçlarını ölçer (kötüleşme kontrolünün çizgisi).
+- Sonra 6 koşuyu iki GPU'ya dağıtır. Biten koşunun model ağırlıkları silinir, sonuçlar ve bina tahminleri kalır.
+- Sonuçlar `/kaggle/working/p1_noto_grid_s{seed}/` altında: `runs/experiments.csv`, `zero_shot_test.json`, koşu günlükleri `logs/`.""",
+        BOOTSTRAP.replace("__WORK__", f"/kaggle/working/p1_noto_grid_s{seed}"),
+        """import pandas as pd, torch, yaml
+from bright_al import pilot
+from bright_al.aggregation import Aggregator
+from bright_al.dataset import find_dataset
+from bright_al.models import build, load_checkpoint
+from bright_al.noto import EVENT, PROXY_EPOCHS, PROXY_RHOS, proxy_config, proxy_cost, zero_shot_test
+from bright_al.run import load_index
+from bright_al.session import Job, run_jobs
+from bright_al.sources import EXPECTED_TILES as SOURCE_EXPECTED
+from bright_al.splits import SplitManifest
+from bright_al.tiles import TileStore
+
+SEED, AGGREGATION, DEADLINE_H = __SEED__, "mean", 11.0   # aggregation: P1 decision of 4 Nov
+assert torch.cuda.device_count() == 2, "select the GPU T4 x2 accelerator"
+data, sources, ours, runs = pilot.find_data_root(), find_dataset(dict(SOURCE_EXPECTED)), CODE / "ours", WORK / "runs"
+manifest = SplitManifest.load(ours / "splits" / "noto_split_manifest.csv")
+ckpt = data / "checkpoints" / f"ckpt_DamageFormer_cross_event_zeroshot_{EVENT}.pth"
+paths = {"data": str(data), "bright_root": str(BRIGHT_ROOT), "manifest": str(ours / "splits" / "noto_split_manifest.csv"),
+         "init_checkpoint": str(ckpt), "out": str(runs), "source_tiles": str(ours / "splits" / "source_tiles.txt"),
+         "source_data": str(sources)}
+load_index(manifest, TileStore(data), runs)          # build the building-index cache once, before two runs need it
+
+model = build("damageformer", BRIGHT_ROOT)
+load_checkpoint(model, ckpt)
+baseline = zero_shot_test(model, TileStore(data), manifest, torch.device("cuda"), Aggregator(AGGREGATION))
+(WORK / "zero_shot_test.json").write_text(json.dumps(baseline, indent=2))
+del model
+torch.cuda.empty_cache()
+print("zero-shot on the Noto test:", {k: baseline[k] for k in ("recall_destroyed", "macro_f1", "n_buildings")})
+
+os.environ["PYTHONPATH"] = str(ours / "src")          # the runs are child processes
+workers, jobs = max(1, os.cpu_count() // 2), []
+for e in PROXY_EPOCHS:
+    for rho in PROXY_RHOS:
+        cfg = proxy_config(SEED, e, rho, paths, aggregation=AGGREGATION, workers=workers)
+        path = WORK / "configs" / f"{cfg['experiment']}_s{SEED}.yaml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(cfg))
+        jobs.append(Job(path.stem, (sys.executable, "-m", "bright_al.run", "--config", str(path), "--cleanup",
+                                    "--repo", str(ours)), proxy_cost(cfg)))
+t0 = time.time()
+status = run_jobs(jobs, [0, 1], DEADLINE_H * 3600, WORK / "logs")
+print(json.dumps(status, indent=2), f"| wall {(time.time() - t0) / 3600:.2f} h")
+frame = pd.read_csv(runs / "experiments.csv")
+print(frame[["run_id", "round", "n_labelled", "recall_destroyed", "macro_f1", "destroyed_in_labelled",
+             "train_seconds"]].to_string(index=False))
+print("model states left:", sorted(p.relative_to(runs).as_posix() for p in runs.rglob("*.pt")))""".replace("__SEED__", str(seed)),
+    ]
+
+
 NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE,
              "p0_sources_prep": P0_SOURCES_PREP,
-             "p1_noto_aggregation": P1_NOTO_AGGREGATION}
+             "p1_noto_aggregation": P1_NOTO_AGGREGATION,
+             **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)}}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or NOTEBOOKS:
