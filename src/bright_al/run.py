@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--config", required=True)
     ap.add_argument("--arms", help="comma-separated subset of the configured arms")
     ap.add_argument("--round0-only", action="store_true", help="train and evaluate the shared round 0 only")
+    ap.add_argument("--cleanup", action="store_true", help="delete the model states once every round is done")
     ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]), help="git checkout for provenance")
     args = ap.parse_args(argv)
 
@@ -55,6 +56,8 @@ def main(argv: list[str] | None = None) -> None:
     run = ActiveLearningRun(cfg, store, manifest, index, model_factory, loss, device,
                             environment(args.repo, manifest.sha256))
     frame = run.run(arms, args.round0_only)
+    if args.cleanup and not args.round0_only and run.complete(arms):
+        print(f"cleanup: {run.cleanup() / 1e9:.2f} GB of model states deleted")
     print(frame[frame.run_id == cfg.run_id].to_string(index=False))
 
 

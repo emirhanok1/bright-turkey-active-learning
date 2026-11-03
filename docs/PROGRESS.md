@@ -177,3 +177,9 @@
   - Sağlama: Noto'yu görmemiş DamageFormer ve U-Net, Noto'nun 79 karosunda sıfır örnekli mIoU; beklenen BRIGHT Tablo 10 değerleri 36,37 ve 31,02. Değerler makalenin PDF'inde s. 18'deki tablodan okundu; metin çıkarımında satırlar bir kaymıştı, aynı tablodaki Türkiye satırı (37,20 / 37,82) eşleştirmeyi doğruladı.
   - Karar: bina etiketli 70 karodaki bütün binalarda (tampon bu adımda yok; eğitim olmadığı için gerekmiyor) üç aktarım yöntemi, bina düzeyi makro F1, 1 puan kuralı. Oy ağırlıkları kaynak piksel sayımından.
   - Testler: kural sınır durumları (tam 1 puan dahil), elle hesaplanmış örnek, sentetik karolarda uçtan uca. Kasıtlı iki hata yakalandı. Notebook'un ana hücresi yerelde CPU'da gerçek BRIGHT modelleriyle (sentetik görüntülerle) çalıştırıldı. 108 test geçiyor.
+- **4 Kas 2026:** P1 Noto notebook'u Kaggle'da koştu (commit e853b9b, 164 sn).
+  - Sağlama tuttu: Noto'nun 79 karosunda sıfır örnekli mIoU DamageFormer 36,37, U-Net 31,02; BRIGHT Tablo 10 ile birebir aynı. Noto modeli ve veri yolu doğrulandı.
+  - Aktarım kararı: ortalama olasılık (varsayılan) kaldı. Makro F1: ortalama 0,3052, çoğunluk 0,3052, ağırlıklı 0,3050; fark 1 puanın altında.
+  - Sınırlılık: Noto'yu görmemiş model 788 yıkılmış ve 283 hasarlı binanın hiçbirini bulamadı (neredeyse hepsini hasarsız saydı). Bu yüzden karşılaştırmanın ayırt edici gücü yok. Öneri (Emirhan'a sorulacak): kararı ince ayarlı Noto modellerinin kaydedilen bina tahminlerinde yeniden sınamak; ek GPU gerekmez.
+  - 6.970 bina 41 karoda: bina etiketli 70 karonun 29'unda hiç bina yok (yerel sayımla doğrulandı). Noto testinin 14 karosundan 12'sinde bina var.
+  - Kod (P1 hazırlığı): yapılandırmada mutlak bütçe (`budgets_abs`, Noto için 847/1.693/2.540), biten koşunun model durumlarını silen `--cleanup`, sonuçlarda `loss_weighted` sütunu ve iki GPU'ya iş dağıtıp 12 saatlik oturum sınırından önce duran oturum yürütücüsü (`src/bright_al/session.py`). Testli; kasıtlı hata yakalandı.

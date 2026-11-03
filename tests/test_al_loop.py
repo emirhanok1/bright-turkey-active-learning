@@ -221,3 +221,21 @@ paths:
     assert len(frame) == 5 and set(frame.arm) == {"shared", "random", "entropy"}
     sha = hashlib.sha256((tmp_path / "m.csv").read_bytes()).hexdigest()
     assert (tmp_path / "out" / f"building_index_{sha[:12]}.csv").exists()   # index cached per manifest hash
+
+
+def test_absolute_budgets_cleanup_and_loss_flag(tmp_path):
+    from dataclasses import replace
+    data = make_data(tmp_path / "data")
+    store, manifest, index = data
+    cfg = replace(config(tmp_path / "data", tmp_path / "out"), arms=("random",), budgets_abs=(3, 6, 8),
+                  loss_class_weights=(1.0, 1.0, 2.0, 2.0))
+    run = ActiveLearningRun(cfg, store, manifest, index, factory, ce, torch.device("cpu"), {"git_commit": "test"})
+    assert run.budgets == [3, 6, 8] and not run.complete()
+    frame = run.run()
+    assert dict(zip(frame["round"], frame.n_labelled)) == {0: 3, 1: 6, 2: 8} and frame.loss_weighted.all()
+    assert run.complete() and run.cleanup() > 0 and not list(run.dir.rglob("*.pt"))
+    assert len(run.run()) == 3                                        # finished rounds need no model state
+    with pytest.raises(ValueError):
+        replace(cfg, budgets_abs=(6, 3))
+    with pytest.raises(ValueError):
+        replace(cfg, budgets_abs=(3, 6, 100)).budgets(24)              # larger than the pool

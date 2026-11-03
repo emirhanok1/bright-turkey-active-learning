@@ -39,6 +39,7 @@ class RunConfig:
     arch: str = "damageformer"
     class_weights: tuple[float, float, float] | None = None
     budgets_pct: tuple[float, ...] = (1, 2, 3, 4, 5)
+    budgets_abs: tuple[int, ...] | None = None  # labelled buildings per round; replaces budgets_pct (Noto proxy)
     cap: int = 20_000
     batch: int = 4
     crop: int = 640
@@ -60,8 +61,10 @@ class RunConfig:
         w = self.loss_class_weights
         if w is not None and (len(w) != 4 or not all(math.isfinite(x) and x > 0 for x in w)):
             raise ValueError("loss_class_weights must be null or four positive numbers")
-        if list(self.budgets_pct) != sorted(set(self.budgets_pct)) or len(self.budgets_pct) < 2:
-            raise ValueError("budgets_pct must be strictly increasing, at least two values")
+        for name in ("budgets_pct", "budgets_abs"):
+            b = getattr(self, name)
+            if b is not None and (list(b) != sorted(set(b)) or len(b) < 2 or b[0] <= 0):
+                raise ValueError(f"{name} must be positive and strictly increasing, at least two values")
         if not 0 <= self.rho <= 1 or (self.rho > 0 and not (self.paths.source_tiles and self.paths.source_data)):
             raise ValueError("rho must be in [0, 1]; rho > 0 needs paths.source_tiles and paths.source_data")
         if self.epochs < 1 or self.batch < 1 or self.crop > self.tile_size:
@@ -74,8 +77,11 @@ class RunConfig:
         return 100 + self.seed
 
     def budgets(self, n_pool: int) -> list[int]:
-        """Labelled buildings after each round: round(k / 100 * N_P)."""
-        return [round(k / 100 * n_pool) for k in self.budgets_pct]
+        """Labelled buildings after each round: budgets_abs if given, else round(k / 100 * N_P)."""
+        budgets = list(self.budgets_abs) if self.budgets_abs else [round(k / 100 * n_pool) for k in self.budgets_pct]
+        if budgets[-1] > n_pool:
+            raise ValueError(f"budget {budgets[-1]} exceeds the pool of {n_pool} buildings")
+        return budgets
 
     def config_hash(self) -> str:
         """SHA-256 over the settings that change results (not paths, workers or the run id)."""
@@ -90,7 +96,7 @@ class RunConfig:
             raise ValueError(f"unknown config keys: {sorted(unknown)}")
         d = dict(d)
         d["paths"] = Paths(**d["paths"])
-        for key in ("arms", "budgets_pct", "class_weights", "loss_class_weights"):
+        for key in ("arms", "budgets_pct", "budgets_abs", "class_weights", "loss_class_weights"):
             if d.get(key) is not None:
                 d[key] = tuple(d[key])
         return cls(**d)

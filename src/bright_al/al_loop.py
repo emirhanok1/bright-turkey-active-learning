@@ -59,6 +59,19 @@ class ActiveLearningRun:
                     self._round(arm, r)
         return rebuild_experiments(self.dir.parent)
 
+    def complete(self, arms: list[str] | None = None) -> bool:
+        """True when round 0 and every round of every arm has its result file."""
+        need = [(SHARED, 0)] + [(a, r) for a in arms or self.cfg.arms for r in range(1, len(self.budgets))]
+        return all(self._file(a, "result", r, "json").exists() for a, r in need)
+
+    def cleanup(self) -> int:
+        """Delete the model states of a finished run (results and predictions stay); returns bytes freed."""
+        freed = 0
+        for p in self.dir.rglob("*.pt"):
+            freed += p.stat().st_size
+            p.unlink()
+        return freed
+
     # ---- one round ---------------------------------------------------------------------------------------
     def _round(self, arm: str, r: int) -> None:
         if self._file(arm, "result", r, "json").exists():
@@ -148,6 +161,7 @@ class ActiveLearningRun:
             "run_id": cfg.run_id, "experiment": cfg.experiment, "arm": arm, "seed": cfg.seed, "round": r,
             "n_labelled": int(len(labelled)), "train_samples": round_samples(len(labelled), cfg.epochs, cfg.cap, cfg.batch),
             "epochs": cfg.epochs, "rho": cfg.rho, "background": cfg.background, "aggregation": cfg.aggregation,
+            "loss_weighted": cfg.loss_class_weights is not None,
             "config_hash": cfg.config_hash(), **{k: self.env.get(k) for k in
                                                 ("git_commit", "git_dirty", "manifest_sha256", "bright_commit", "torch", "gpu")},
             "status": "done", **metrics,
