@@ -1,6 +1,7 @@
 """F3: GPU-hour estimate of the run matrix (docs/EXPERIMENT_PROTOCOL.md, section 9).
 
-Rates come from the F2 pilot (docs/compute_pilot.md). Run: python scripts/estimate_gpu_hours.py [--epochs 10]
+Rates come from the F2 pilot (docs/compute_pilot.md); --rates p0 uses those measured in the P0 smoke run on Kaggle
+(real crops, building summaries, pool pass with features). Run: python scripts/estimate_gpu_hours.py [--epochs 10] [--rates p0]
 """
 import argparse
 import sys
@@ -18,6 +19,9 @@ EVAL_S = 812.1 / 1114                                   # s/tile, fp32 wall: tes
 POOL_S = 0.2049 + (812.1 / 1114 - 0.5267)               # s/tile, fp16 pool pass: GPU time + measured fp32 overhead
 TEST_TILES, POOL_TILES, NOTO_TEST_TILES, SOURCE_TILES = 220, 781, 18, 2028
 MARGIN, PAIR_SPEEDUP, WEEKLY_QUOTA_H = 1.3, 1.82, 30
+# P0 smoke run, 3 Nov 2026 (T4, notebooks/p0_smoke.ipynb): 844 samples in 220.4 s; 220 test tiles in 199.0 s;
+# pool pass + selection over 781 tiles in 226.6 s (entropy) and 285.5 s (k-center).
+P0_RATES = {"TRAIN_S": 220.4 / 844, "EVAL_S": 199.0 / 220, "POOL_S": (226.6 + 285.5) / 2 / 781}
 
 
 def per_round(n_labelled: int, epochs: int) -> int:
@@ -57,9 +61,13 @@ def hours(samples: int, test_tiles: int, pool_tiles: int) -> float:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=10, help="epochs per round (E); 10 is the largest candidate")
-    e = ap.parse_args().epochs
+    ap.add_argument("--rates", choices=("f2", "p0"), default="f2", help="per-sample and per-tile rates to use")
+    args = ap.parse_args()
+    e = args.epochs
+    if args.rates == "p0":
+        globals().update(P0_RATES)
     sys.stdout.reconfigure(encoding="utf-8")
-    print(f"E = {e}, round cap {S_MAX:,} samples; budgets {BUDGETS}; extra {EXTRA_BUDGETS}")
+    print(f"E = {e}, rates {args.rates}, round cap {S_MAX:,} samples; budgets {BUDGETS}; extra {EXTRA_BUDGETS}")
     print("| Plan | Experiment | Training samples | T4 h | +30 % | Quota h (paired) | Cumulative quota h |")
     print("|---|---|---|---|---|---|---|")
     total = 0.0

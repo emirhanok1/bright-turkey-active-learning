@@ -88,8 +88,10 @@ class BuildingConfusion:
         return _ratio(np.diag(self.matrix), self.matrix.sum(axis=0))
 
     def f1(self) -> np.ndarray:
-        p, r = self.precision(), self.recall()
-        return _ratio(2 * p * r, p + r)
+        """2TP / (2TP + FP + FN): the harmonic mean where defined, 0 for a class that exists but is never found,
+        NaN only for a class absent from both truth and predictions."""
+        tp = np.diag(self.matrix)
+        return _ratio(2 * tp, self.matrix.sum(axis=0) + self.matrix.sum(axis=1))
 
     def summary(self) -> dict:
         names = ("intact", "damaged", "destroyed")

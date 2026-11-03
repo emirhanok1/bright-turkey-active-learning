@@ -132,4 +132,9 @@
   - Ayarlar: %0,5 → %1 bütçe, üç kol, tek tur, E = 1. Tahmini süre yaklaşık 35 dakika.
   - Sonuçlara seçim süresi (`select_seconds`) eklendi.
   - Notebook üreticisinin rastgele hücre kimlikleri sabitlendi; artık her üretimde gereksiz fark çıkmıyor.
+- **3 Kas 2026:** P0 Kaggle deneme koşusu başarıyla tamamlandı (Tesla T4, 37 dk, en yüksek GPU belleği 10,1 GB).
+  - Gerçek veride bütün zincir uçtan uca çalıştı: tur 0 ile rastgele, entropi ve k-merkez kollarının birer turu. Commit, BRIGHT commit'i ve bölme özeti kayıtlarla tutuyor; bütçeler 423 ve 847, F1 havuzuyla uyumlu.
+  - Hata bulundu ve düzeltildi: Makro F1, hiç tahmin edilmeyen sınıfları ortalamadan atıyordu (koşuda 0,976 görünüyordu). F1 artık 2TP/(2TP+FP+FN); bulunamayan sınıf 0 sayılıyor. F2 belgesindeki değerler etkilenmemiş, elle yeniden hesaplandı.
+  - Gözlem (bilimsel sonuç değil): %0,5–1 bütçede ve E = 1'de ince ayarlı modeller hiçbir yıkılmış binayı bulamadı (sıfır örnekli model 3/450). Kötüleşme riski (R3) ve soğuk başlangıç (R2) bu ayarda görünüyor; P1'deki E, ρ ve arka plan seçimleri bunun için var.
+  - Ölçülen oranlarla GPU tahmini: asgari 75,1, tümü 277,5 kota saati (%30 paylı). F3'teki pay farkı karşılıyor.
 

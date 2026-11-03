@@ -14,3 +14,9 @@ def test_budgets_and_round_cap():
 def test_core_shares_round_zero_across_arms():
     core = next(r for r in est.rows(10) if r[1].startswith("P3"))
     assert core[2:] == (3 * (8470 + 3 * 76930), 3 * 13 * 220, 3 * 7 * 781)
+
+
+def test_p0_rates_are_the_smoke_run_measurements():
+    r = est.P0_RATES
+    assert round(r["TRAIN_S"], 3) == 0.261 and round(r["EVAL_S"], 3) == 0.905 and round(r["POOL_S"], 3) == 0.328
+

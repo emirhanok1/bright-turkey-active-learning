@@ -58,11 +58,28 @@ def test_aulc_is_the_trapezoid_area_over_the_budget_span():
         aulc([1, 1], [0.1, 0.2])
 
 
-def test_macro_f1_is_nan_without_warning_when_every_class_is_undefined():
+def test_never_predicted_class_counts_as_zero_f1_not_as_missing():
     import warnings
     bc = BuildingConfusion()
-    bc.update([3, 3], [1, 1])                       # intact never true, destroyed never predicted
+    bc.update([1, 1, 2, 3], [1, 1, 1, 1])           # damaged and destroyed exist but are never predicted
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         s = bc.summary()
-    assert np.isnan(s["macro_f1"])
+    assert s["f1_intact"] == pytest.approx(4 / 6) and s["f1_damaged"] == 0 and s["f1_destroyed"] == 0
+    assert s["macro_f1"] == pytest.approx((4 / 6) / 3)  # not 0.667: absent predictions must not drop out
+    assert np.isnan(s["precision_destroyed"])
+
+
+def test_class_absent_from_truth_and_predictions_is_left_out_of_macro_f1():
+    bc = BuildingConfusion()
+    bc.update([1, 3], [1, 3])                        # no damaged building, none predicted
+    s = bc.summary()
+    assert np.isnan(s["f1_damaged"]) and s["macro_f1"] == 1.0
+
+
+def test_f1_formula_matches_the_harmonic_mean_on_the_f2_confusion():
+    bc = BuildingConfusion()                         # DamageFormer zero-shot on our test split (compute_pilot.md)
+    bc.matrix = np.array([[19412, 5673, 20], [553, 217, 1], [298, 149, 3]])
+    p, r = bc.precision(), bc.recall()
+    np.testing.assert_allclose(bc.f1(), 2 * p * r / (p + r))
+    assert round(bc.summary()["macro_f1"], 3) == 0.311

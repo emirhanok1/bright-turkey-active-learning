@@ -212,6 +212,10 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 **Sonuç:**
 - **Asgari plan:** Yaklaşık 67 kota saati, yani haftalık kotanın 2,2 haftası. P3'e ayrılan Ocak–Nisan 2027 döneminde kotaya rahatça sığıyor.
 - **Bütün genişletmelerle:** Yaklaşık 249 kota saati (8,3 hafta). Bu hesap kâğıt üzerinde. Genişletmeler yine de ROADMAP Bölüm 2'deki sırayla eklenir; kota yetmezse sondan kesilir.
+- **P0 deneme koşusunda ölçülen oranlarla (3 Kasım, `--rates p0`):**
+  - Eğitim 0,261 sn/örnek (F2'ye göre +%12; gerçek kırpıntı ve veri okuma dahil). Test 0,905 sn/karo (+%24; bina özetleri dahil). Havuz geçişi ve seçim 0,328 sn/karo (−%19).
+  - Asgari plan 75,1, bütün genişletmeler 277,5 kota saati (%30 paylı). Paysız ihtiyaç 57,8 / 213,5; yani F3'teki %30 payın yaklaşık yarısı kullanıldı.
+  - İkisi de 12 aylık süreye ve haftalık kotaya rahatça sığıyor (bütün genişletmeler 9,3 hafta).
 - **E'ye göre P3 çekirdeği:** E = 2'de 17,8, E = 5'te 38,3, E = 10'da 50,1 T4 saati (pay hariç).
 - **Oturum sınırı (12 saat):** En uzun tek eğitim, bütün havuzla bir epoch ve yaklaşık 5,5 saat. Bütün eğitimler bu sınırın altında. Kaldığı yerden devam yine de her koşuda kullanılır.
 - **Çıktı alanı (20 GB):** Her koşunun yalnız son tam checkpoint'i (793 MB) tutulur. Turların model ağırlıkları değil, bina düzeyi tahminleri saklanır.
