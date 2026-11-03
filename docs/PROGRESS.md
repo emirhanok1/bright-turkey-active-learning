@@ -6,8 +6,8 @@
 | F1 Veri pilotu | Bitti (onaylandı) | 1 Kas | Sayılar doğrulandı; bölme, manifest ve harita hazır (`data_summary.md`) |
 | F2 Hesaplama pilotu | Bitti (onaylandı) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
 | F3 Deney protokolü | Bitti (onaylandı) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
-| F4 Proje yönetimi | Bitti (onay bekliyor) | 3 Kas | `project_management.md`. Kurumda altyapı yok; yeni proje çıktısı yüksek lisans tez önerisi |
-| F5 Form metinleri | Bekliyor | 3–5 Kas | 1. parça 3 Kas akşamı, 2. parça 5 Kas akşamı danışmana |
+| F4 Proje yönetimi | Bitti (onaylandı) | 3 Kas | `project_management.md`. Kurumda altyapı yok; yeni proje çıktısı yüksek lisans tez önerisi |
+| F5 Form metinleri | Devam ediyor | 3 Kas – | Kaynak açıkları kapandı; 1.1 ve kaynakça taslağı onay bekliyor (`basvuru/drafts/`, repo dışında) |
 | F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
 | F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
 | F8 E-imza | Bekliyor | 16–23 Kas | |
@@ -80,3 +80,7 @@
   - Bütçe 8.500 TL: bulut GPU aboneliği 4 ay (4.000 TL) ve 1 TB harici disk (4.500 TL). Fiyatlar 3 Kasım'da kaynağından görüldü; harcama 2027'de olacağı için fiyat payı eklendi.
   - Bütün sayılar GPU betiğiyle ve aritmetikle otomatik olarak karşılaştırıldı.
 - **3 Kas 2026:** Emirhan'ın düzeltmeleri: formda bitirme projesi notu olmayacak; risk tablosundaki iş paketi sütunu ve tutarlılık tablosu kaldırıldı. Aralık sonu hedefi ROADMAP Bölüm 10'a eklendi: P0 ve P1 biter, tek tohumla uçtan uca ilk eğri ve ilk statik harita.
+- **3 Kas 2026:** F4 onaylandı. F5 başladı:
+  - Kaynak açıkları kapandı. Russo yayımlanmış sürümden, Moya ve Wang tam metinden doğrulandı. Ploton ve Russo alıntıları metinde eşleşti. Bütün DOI'ler Crossref ve DataCite'tan yeniden sorgulandı.
+  - Düzeltme: 1 Kasım'da yalnız özete dayanarak "Wang 2022 Sendai çalışması değil" denmişti. Tam metin çalışmanın Sendai'de yapıldığını gösterdi; ilk bilgi doğruymuş.
+  - Doğrulanmış kaynak tablosu bulgular dosyasının 5d bölümünde. 1.1 ve kaynakça taslağı yazıldı; sayılar ve künyeler betikle denetlendi.
