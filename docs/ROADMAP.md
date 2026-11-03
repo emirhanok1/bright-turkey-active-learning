@@ -48,7 +48,7 @@ Bu belge projenin tek plan kaynağıdır. Fazların durumu `PROGRESS.md` dosyas�
 2. P3: hibrit kol. Soğuk başlangıç tetiklenirse (Bölüm 4) bu madde 1. sıraya çıkar.
 3. P4: RQ3, aday havuzunun tamamıyla
 4. P3: %7,5, %10, %15, %20 bütçeleri
-5. P2: RQ2 (keşif). Her havuz için tam eğitim gerektirdiğinden en pahalı genişletme. F2 ölçümüne göre U-Net ve kısaltılmış eğitimle küçültülebilir ya da tamamen çıkarılabilir.
+5. P2: RQ2 (keşif). Her havuz için tam eğitim gerektirdiğinden en pahalı genişletme. F3'te küçültüldü: DamageFormer, havuz başına 80.000 örnek, önce 1 tohum (`EXPERIMENT_PROTOCOL.md` Bölüm 8).
 6. P3: %5'te "her turda sıfırdan eğitim" duyarlılık testi
 7. P4: RQ3, %5 bütçede
 8. İkinci bildiri
@@ -86,6 +86,8 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | k-center özellikleri | Karar katmanından önceki özellik haritası, ayak izi içinde ortalanır, L2 normalize edilir | F3; katman adı koda bakılarak sabitlenir |
 | Hibrit kol tetiği | Bölüm 4 | F3'te sayıyla |
 | Tohum sayısı | Asgari 3, genişletmede 5 | F2 süre ölçümü |
+
+**F3 sonucu (3 Kasım):** Bu kararlar ve P1'de seçilecek olanların aday kümeleri `EXPERIMENT_PROTOCOL.md`'de. P1'de seçilen değerler orada dondurulur.
 
 ---
 
@@ -170,6 +172,7 @@ Veri bu hedeflere izin vermiyorsa ulaşılan değerler ve doğurduğu sınırlı
 - **Maliyet uyarısı:** Her havuz için önceden eğitilmiş omurgadan tam eğitim gerekir. Bu, en pahalı ikincil deneydir. 3 havuz × 3 tohum = 9 tam eğitim; "tümü, tam boyut" referansı hazır modelle karşılanır.
   - BRIGHT'ın tam eğitimi 50.000 iterasyon. Tek bir T4'te bu, haftalık ücretsiz kotayı tek başına aşabilir.
   - F2 ölçümünden sonra üç seçenekten biri seçilir: U-Net ve kısaltılmış eğitimle küçültmek, tohum sayısını azaltmak ya da RQ2'yi çıkarmak.
+  - **F3 kararı:** Küçültmek. U-Net yerine DamageFormer kullanılır; gerekçe ve maliyet `EXPERIMENT_PROTOCOL.md` Bölüm 8 ve 9'da.
 - **Test:** Türkiye'de sıfır örnekli ve %5 rastgele etiketle.
 
 ### RQ3: optik yokluğu

@@ -5,7 +5,7 @@
 | F0 Hazırlık | Devam ediyor | 27 Eki – 2 Kas | Repo ve yol haritası hazır. Kaggle telefonu doğrulandı (GPU kotası 30 saat/hafta), başvuru belgeleri indirildi. Kalan: ARBİS |
 | F1 Veri pilotu | Bitti (onaylandı) | 1 Kas | Sayılar doğrulandı; bölme, manifest ve harita hazır (`data_summary.md`) |
 | F2 Hesaplama pilotu | Bitti (onaylandı) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
-| F3 Deney protokolü | Bekliyor | 2–3 Kas | |
+| F3 Deney protokolü | Bitti (onay bekliyor) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
 | F4 Proje yönetimi | Bekliyor | 4–5 Kas | |
 | F5 Form metinleri | Bekliyor | 3–5 Kas | 1. parça 3 Kas akşamı, 2. parça 5 Kas akşamı danışmana |
 | F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
@@ -65,3 +65,10 @@
 - **3 Kas 2026:** F2 doğrulandı ve onaylandı:
   - `compute_pilot.md`'deki bütün sayılar Kaggle'daki `f2_results.json` ile betikle karşılaştırıldı. Bir yuvarlama hatası düzeltildi.
   - Devam testindeki düzeltme, uyarıları hataya çeviren yerel testle ve negatif kontrolle doğrulandı.
+- **3 Kas 2026:** F3 deney protokolü yazıldı (`EXPERIMENT_PROTOCOL.md`):
+  - Eğitim ayarları sabitlendi: batch 4, fp16, sabit öğrenme oranı.
+  - Eğitim miktarı kuralı ve P1 aday kümeleri yazıldı. k-center katmanı belirlendi: `fusion_layer_3`.
+  - Hibrit kol tetikleri: başlangıç kümesinde ≤ 5 yıkılmış, ya da entropi kolu ilk iki sorguda rastgeleden az yıkılmış seçerse.
+  - p = 0,5. 2 × 2 blok duyarlılık analizi: 27 üst blok.
+  - RQ2 küçültüldü.
+  - Asgari plan yaklaşık 67 kota saati (2,2 hafta); bütün genişletmelerle 249 saat (8,3 hafta).
