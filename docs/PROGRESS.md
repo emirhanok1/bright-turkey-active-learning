@@ -7,7 +7,7 @@
 | F2 Hesaplama pilotu | Bitti (onaylandı) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
 | F3 Deney protokolü | Bitti (onaylandı) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
 | F4 Proje yönetimi | Bitti (onaylandı) | 3 Kas | `project_management.md`. Kurumda altyapı yok; yeni proje çıktısı yüksek lisans tez önerisi |
-| F5 Form metinleri | Devam ediyor | 3 Kas – | Kaynak açıkları kapandı. 1.1 ve 1.2 onaylandı; 1. parçanın Word taslağı hazır. Yöntem onay bekliyor (`basvuru/`, repo dışında) |
+| F5 Form metinleri | Devam ediyor | 3 Kas – | Bütün bölümler yazıldı. Özet hariç hepsi onaylandı; tam taslak Word belgesi hazır (`basvuru/`, repo dışında) |
 | F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
 | F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
 | F8 E-imza | Bekliyor | 16–23 Kas | |
@@ -84,3 +84,8 @@
   - Kaynak açıkları kapandı. Russo yayımlanmış sürümden, Moya ve Wang tam metinden doğrulandı. Ploton ve Russo alıntıları metinde eşleşti. Bütün DOI'ler Crossref ve DataCite'tan yeniden sorgulandı.
   - Düzeltme: 1 Kasım'da yalnız özete dayanarak "Wang 2022 Sendai çalışması değil" denmişti. Tam metin çalışmanın Sendai'de yapıldığını gösterdi; ilk bilgi doğruymuş.
   - Doğrulanmış kaynak tablosu bulgular dosyasının 5d bölümünde. 1.1 ve kaynakça taslağı yazıldı; sayılar ve künyeler betikle denetlendi.
+- **3 Kas 2026:** F5 bölümleri yazıldı:
+  - 2 Yöntem, 3.1–3.3, 4 Yaygın Etki ve bütçe onaylandı.
+  - 5. bölüme bölme haritasının Türkçe kopyası eklendi. Harita repodaki koddan yeniden üretildi; bölme, manifestle karo karo aynı.
+  - Özet 329 kelime, onay bekliyor.
+  - 16 atıf ile 16 kaynak birebir eşleşiyor.
