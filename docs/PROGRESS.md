@@ -7,7 +7,7 @@
 | F2 Hesaplama pilotu | Bitti (onaylandı) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
 | F3 Deney protokolü | Bitti (onaylandı) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
 | F4 Proje yönetimi | Bitti (onaylandı) | 3 Kas | `project_management.md`. Kurumda altyapı yok; yeni proje çıktısı yüksek lisans tez önerisi |
-| F5 Form metinleri | Devam ediyor | 3 Kas – | Kaynak açıkları kapandı; 1.1 ve kaynakça taslağı onay bekliyor (`basvuru/drafts/`, repo dışında) |
+| F5 Form metinleri | Devam ediyor | 3 Kas – | Kaynak açıkları kapandı. 1.1 ve 1.2 onaylandı; 1. parçanın Word taslağı hazır. Yöntem onay bekliyor (`basvuru/`, repo dışında) |
 | F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
 | F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
 | F8 E-imza | Bekliyor | 16–23 Kas | |
