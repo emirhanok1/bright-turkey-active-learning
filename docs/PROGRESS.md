@@ -148,4 +148,14 @@
   - Hugging Face ve Zenodo arşivleri 9 olayın 2.202 dosyasında boyut ve CRC32 olarak aynı. Bütün karolar 1024×1024.
   - Kaynak veri seti için Kaggle notebook'u hazırlandı (`p0_sources_prep`, CPU, yaklaşık 7 GB). Kaynak örnekler artık ayrı veri setinden okunuyor.
   - Veri seti bulucu, birden fazla veri seti bağlandığında yanlışlıkla durmayacak şekilde düzeltildi.
-
+- **3 Kas 2026:** P0 Noto bölmesi (`scripts/make_noto_split.py`, `splits/noto_split_manifest.csv`, harita `docs/img/noto_block_map.png`):
+  - F1'in 100 m tamponu ve %20–30 test payı kuralları aynen kaldı. Veri yüzünden iki değişiklik zorunlu oldu, gerekçeleri protokol Bölüm 4'te:
+    - Bloklar 2 × 2 karo; böylece metre cinsinden boyları Türkiye'deki bloklarla aynı (0,97 km). 3 × 3 blokla kuralları sağlayan bir küme yok.
+    - Test blokları tam aramayla seçildi; kuralları sağlayan tek bir küme var.
+  - Sonuç: test 14 karo, 2.072 bina, 169 yıkılmış; havuz tampondan sonra 4.132 bina, 558 yıkılmış.
+  - Noto karoları EPSG:4326 (derece). Metreye, karoların kendi piksel en-boy oranıyla çevrildi; böylece pikseller kare kalıyor.
+  - Kontroller:
+    - Tampon, ham enlem-boylamdan bağımsız hesapla birebir doğrulandı.
+    - Sınıf toplamları etiket sayımıyla aynı (5.907 / 283 / 791).
+    - `make_split.py` parametreli hâle getirildi; Türkiye manifesti yeniden üretildi ve bayt bayt aynı çıktı (sha a49933c5…5475).
+    - Yeni testlere kasıtlı hatalar yakalatıldı. 95 testin hepsi geçiyor.

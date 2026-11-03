@@ -62,8 +62,11 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 
 ## 4. P1'de seçilip dondurulacaklar
 **Noto vekil hedefi:**
-- Noto'nun instance etiketli 70 karosu, F1'deki kurallarla bölünür: 3 × 3 karoluk bloklar, 100 m tampon, blokların yaklaşık dörtte biri test.
-- Türkiye ile aynı mutlak etiket sayıları kullanılır: 847 → 1.693 → 2.540. Bunlar Türkiye'nin %1–%3'üne karşılık gelir. Noto'nun havuzu yaklaşık 5.000 bina olduğundan %5'e kadar gitmek mümkün değil.
+- Noto'nun instance etiketli 70 karosu F1'in kurallarıyla bölündü (P0, 3 Kasım; `scripts/make_noto_split.py`, `splits/noto_split_manifest.csv`, harita `docs/img/noto_block_map.png`). 100 m tampon ve "test payı hem binalarda hem yıkılmışlarda %20–30" kuralı aynen kaldı. Veri yüzünden iki değişiklik zorunlu oldu:
+  - **Bloklar 2 × 2 karo.** Bloğun işi birbirine yakın, birbirine benzeyen binaları aynı tarafta tutmak; bu yüzden önemli olan bloğun metre cinsinden boyu. Noto karosu 485 m, 2 × 2 blok 0,97 km; Türkiye'deki 3 × 3 blok 0,94–1,08 km. 3 × 3 Noto bloğuyla (1,46 km) kuralları sağlayan hiçbir test kümesi yok (bütün alt kümeler denendi).
+  - **Test blokları tam aramayla seçildi.** Yıkılmış binaların %46'sı tek bir karoda. 11 aday blokla F1'in tabakalı çekimi kabul edilebilir bir kümeye ulaşamıyor. Bu yüzden bütün blok kümeleri kurallarla denendi: kuralları sağlayan tek bir küme var, seçimde tohumun etkisi yok. Kurallar yalnız etiket sayılarına bakar, hiçbir model çıktısına bakmaz.
+  - **Sonuç:** Test 14 karo, 2.072 bina (%29,7), 169 yıkılmış (%21,4). Havuz, tampondan sonra 4.132 bina, 558 yıkılmış. Tampon 766 bina, sıfır pikselli 11 bina. Yıkılmışların yoğunlaştığı blok havuzda; test onun güneyindeki ve doğusundaki dört blok. Tampon, ham enlem-boylamdan bağımsız hesapla doğrulandı: 100 m içindeki her havuz binası tamponda, dışındaki hiçbiri değil.
+- Türkiye ile aynı mutlak etiket sayıları kullanılır: 847 → 1.693 → 2.540. Bunlar Türkiye'nin %1–%3'üne karşılık gelir. Noto havuzu 4.132 bina olduğundan %5'e (4.233) gitmek mümkün değil; 2.540 etiket havuzun %61'i. Noto'da kol yalnız rastgele seçim; rastgele seçimde etiketli kümenin sınıf dağılımı havuz payına bağlı değil, eğitim miktarı da mutlak etiket sayısına bağlı (S = min(20.000, E·N_L)).
 - Kol olarak yalnız rastgele seçim kullanılır. Başlangıç modeli Noto'yu görmemiş hazır DamageFormer'dır.
 - Kaynak karolar Türkiye ve Noto dışındaki olaylardan alınır. Türkiye etiketleri bu kararlara hiç girmez.
 - **Sınırlılık:** Noto'da yıkılmış oranı yaklaşık %11, Türkiye'de %1,5. Vekil hedef yalnız kaba kararlar için kullanılır.
@@ -78,7 +81,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 - **Sınıf ağırlıklı oy:** Her pikselin oyu, o sınıfın kaynak karolardaki (`splits/source_tiles.txt`) piksel sıklığının tersiyle ağırlıklandırılır. Türkiye ve Noto etiketleri bu sıklığa girmez.
 - **Aktarım kararı neden Noto'da (P0'da değişti, 3 Kasım):** F3'te bu karar Türkiye dışı olayların doğrulama karolarında verilecekti. P0'da kaynaktan kontrol edildi: BRIGHT'ın doğrulama listeleri (`standard_ML/val`), 2026 yarışmasının holdout listesiyle aynı ve bu karoların hiçbirinde bina etiketi yok. Kontrol 14 olayın hepsinde, sabitlenen BRIGHT commit'indeki listelerle yapıldı. Bu yüzden bina düzeyi ölçüm orada yapılamıyor. Diğer olayların eğitim ve test karoları ise hazır modellerin eğitiminde kullanıldı. Bina etiketi olan ve modelin hiç görmediği tek veri, Noto'yu görmemiş modelle Noto. Böylece P1'in bütün kararları vekil hedefte veriliyor.
 - **Kötüleşme kontrolü (ROADMAP P1):** Seçilen ayarla, her turda ince ayarlı model Noto testinde zero-shot modelden kötü olmamalı (yıkılmış recall ve makro F1). Kötüyse ρ = 0,5 seçeneği yeniden değerlendirilir.
-- **Eşik gerekçesi:** 2 puan, Noto testindeki yaklaşık 200 yıkılmış binada binom belirsizliğinin altında kalan farkların karar değiştirmemesi için konuldu. Eşitlikte daha ucuz ya da varsayılan seçenek seçilir.
+- **Eşik gerekçesi:** 2 puan, Noto testindeki 169 yıkılmış binada binom belirsizliğinin altında kalan farkların karar değiştirmemesi için konuldu. Eşitlikte daha ucuz ya da varsayılan seçenek seçilir.
 - **Kaynak karolar (P0'da hazırlandı):** `splits/source_tiles.txt`, 1.958 karo. BRIGHT'ın `standard_ML` eğitim ve test listelerinden, Türkiye ve Noto dışında optik görüntüsü Zenodo'da dağıtılan 9 olayın karoları: Bata, Beyrut, Kongo, Haiti, Hawaii, La Palma, Libya, Marshall, Fas. Bunlar hazır modellerin eğitimde gördüğü karolar; amaç unutmayı önlemek. Meksika, Myanmar ve Ukrayna'nın optik görüntüsü dağıtılmıyor ve bina etiketleri yok. Görüntüler ayrı bir Kaggle veri setinde (`bright-v24-sources`); Hugging Face ve Zenodo arşivleri 2.202 dosyanın hepsinde boyut ve CRC32 olarak aynı.
 
 ## 5. Aktif öğrenme döngüsü
@@ -180,7 +183,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 - Havuz geçişi: karo başına 0,407 sn (fp16). Bu bir tahmin: fp16 GPU süresi + fp32'de ölçülen GPU dışı süre.
 
 **Varsayımlar:**
-- Noto testi yaklaşık 18 karo. Aktarım kararı P0'da Noto'nun 70 karosuna taşındı; tablodaki 2.028 karoluk satır üst sınır olarak bırakıldı.
+- Noto testi 18 karo varsayıldı; P0'daki bölmede 14 karo çıktı. 18 karoyla hesap temkinli kalıyor: fark 0,03 kota saati (asgari 75,10 yerine 75,07), bu yüzden tablo değiştirilmedi. Aktarım kararı P0'da Noto'nun 70 karosuna taşındı; tablodaki 2.028 karoluk satır üst sınır olarak bırakıldı.
 - %30 ek pay.
 - Koşular ikişer ikişer yan yana: iki GPU'da 1,82 kat iş hızı ölçüldü. Kota duvar saatiyle 1× düşüyor.
 - Haftalık kota 30 saat.

@@ -15,6 +15,14 @@ def test_manifest_loads_and_matches_f1_counts():
     assert all(not m[t].buffer_ids for t in m.tiles(TEST))  # the buffer lives on the pool side only
 
 
+def test_noto_manifest_loads_and_matches_its_counts():
+    m = SplitManifest.load(MANIFEST.with_name("noto_split_manifest.csv"))
+    assert len(m.tiles()) == 70 and len(m.tiles(POOL)) == 56 and len(m.tiles(TEST)) == 14
+    assert sum(len(m[t].buffer_ids) for t in m.tiles()) == 766
+    assert sum(len(m[t].zero_pixel_ids) for t in m.tiles()) == 11
+    assert all(not m[t].buffer_ids for t in m.tiles(TEST))
+
+
 def test_usable_excludes_buffer_and_zero_pixel_buildings():
     m = SplitManifest.load(MANIFEST)
     tile = next(t for t in m.tiles(POOL) if m[t].buffer_ids)

@@ -11,7 +11,9 @@ Reads derived CSVs only (no downloaded data). From the repo root:
 """
 import argparse
 import hashlib
+import math
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib
@@ -40,34 +42,44 @@ BUFFER_M = 100  # pool buildings this close to a test tile are buffered out
 # ROADMAP section 6. Blocks count only if they hold destroyed buildings: others add nothing to destroyed recall.
 MIN_TEST_DESTROYED, MIN_TEST_BLOCKS, MIN_TEST_CITIES = 300, 15, 2
 SHARE_RANGE = (0.20, 0.30)  # test share of buildings and of destroyed buildings must stay in this range
+TURKEY_TILE_NOTE = "Tile side 312–358 m"
 SIDES = {"left": (-1, 0), "right": (1, 0), "top": (0, -1), "bottom": (0, 1)}
 COLORS = {"pool": "#2a78d6", "test": "#eb6834", "buffer": "#0b0b0b", "line": "#52514e", "muted": "#898781",
           "surface": "#fcfcfb"}
 
 
-def assign_blocks(tiles: pd.DataFrame) -> pd.DataFrame:
+@dataclass(frozen=True)
+class SplitRules:
+    """Acceptance rules of a split; the defaults are the Türkiye rules of ROADMAP section 6."""
+    min_test_destroyed: int = MIN_TEST_DESTROYED
+    min_test_blocks: int = MIN_TEST_BLOCKS       # test blocks that hold destroyed buildings
+    min_test_cities: int = MIN_TEST_CITIES
+    share_range: tuple[float, float] = SHARE_RANGE
+
+
+def assign_blocks(tiles: pd.DataFrame, cities: dict = CITIES, block_tiles: int = BLOCK_TILES) -> pd.DataFrame:
     """Assign each tile to its nearest city, its cell (gx, gy) in the city grid and its block."""
     cx, cy = (tiles.x_min + tiles.x_max) / 2, (tiles.y_min + tiles.y_max) / 2
-    centers = np.array([(e, n) for _, e, n in CITIES.values()])
+    centers = np.array([(e, n) for _, e, n in cities.values()])
     d = np.hypot(cx.to_numpy()[:, None] - centers[:, 0], cy.to_numpy()[:, None] - centers[:, 1])
     assert d.min(axis=1).max() < 10_000, "a tile lies more than 10 km from every city centre"
-    tiles["city"] = np.array(list(CITIES))[d.argmin(axis=1)]
+    tiles["city"] = np.array(list(cities))[d.argmin(axis=1)]
     for city, g in tiles.groupby("city"):
         w = (g.x_max - g.x_min).iloc[0]
         gx, gy = (g.x_min - g.x_min.min()) / w, (g.y_max.max() - g.y_max) / w  # gy counts from the north
         assert np.allclose(gx, gx.round(), atol=1e-3) and np.allclose(gy, gy.round(), atol=1e-3), city
         tiles.loc[g.index, "gx"], tiles.loc[g.index, "gy"] = gx.round(), gy.round()
     tiles[["gx", "gy"]] = tiles[["gx", "gy"]].astype(int)
-    tiles["block"] = [f"{s}_{x // BLOCK_TILES:02d}{y // BLOCK_TILES:02d}" for s, x, y in zip(tiles.city, tiles.gx, tiles.gy)]
+    tiles["block"] = [f"{s}_{x // block_tiles:02d}{y // block_tiles:02d}" for s, x, y in zip(tiles.city, tiles.gx, tiles.gy)]
     return tiles
 
 
-def pick_test(blocks: pd.DataFrame, seed: int) -> list[str]:
+def pick_test(blocks: pd.DataFrame, seed: int, cities: dict = CITIES) -> list[str]:
     """Per city, sort candidate blocks by destroyed ratio and draw one block from each consecutive group of four."""
     rng = np.random.default_rng(seed)
     step = round(1 / TEST_FRACTION)
     test = []
-    for city in sorted(CITIES):
+    for city in sorted(cities):
         g = blocks[(blocks.city == city) & (blocks.n >= MIN_TEST_BLOCK)]
         g = g.iloc[rng.permutation(len(g))].sort_values("ratio", ascending=False, kind="stable")
         for s in range(0, len(g), step):
@@ -77,17 +89,18 @@ def pick_test(blocks: pd.DataFrame, seed: int) -> list[str]:
     return test
 
 
-def acceptable(blocks: pd.DataFrame, test: list[str]) -> bool:
+def acceptable(blocks: pd.DataFrame, test: list[str], rules: SplitRules = SplitRules()) -> bool:
     t = blocks.loc[test]
     share_n, share_d = t.n.sum() / blocks.n.sum(), t.des.sum() / blocks.des.sum()
-    return (t.des.sum() >= MIN_TEST_DESTROYED and (t.des > 0).sum() >= MIN_TEST_BLOCKS and t.city.nunique() >= MIN_TEST_CITIES
-            and all(SHARE_RANGE[0] <= s <= SHARE_RANGE[1] for s in (share_n, share_d)))
+    lo, hi = rules.share_range
+    return (t.des.sum() >= rules.min_test_destroyed and (t.des > 0).sum() >= rules.min_test_blocks
+            and t.city.nunique() >= rules.min_test_cities and all(lo <= s <= hi for s in (share_n, share_d)))
 
 
-def buffer_mask(tiles: pd.DataFrame, blds: pd.DataFrame) -> np.ndarray:
+def buffer_mask(tiles: pd.DataFrame, blds: pd.DataFrame, cities: dict = CITIES) -> np.ndarray:
     """Pool buildings within BUFFER_M of a test tile, or touching an edge shared with a test tile."""
     mask = np.zeros(len(blds), dtype=bool)
-    for city in CITIES:
+    for city in cities:
         rects = tiles.loc[(tiles.city == city) & tiles.test, ["x_min", "y_min", "x_max", "y_max"]].to_numpy()
         idx = np.where((blds.city == city) & ~blds.test)[0]
         if len(rects) == 0 or len(idx) == 0:
@@ -103,19 +116,23 @@ def buffer_mask(tiles: pd.DataFrame, blds: pd.DataFrame) -> np.ndarray:
     return mask
 
 
-def draw_map(tiles: pd.DataFrame, blds: pd.DataFrame, path: Path, seed: int) -> None:
-    fig, axes = plt.subplots(2, 4, figsize=(16, 8.6), facecolor=COLORS["surface"])
-    for ax, city in zip(axes.flat, sorted(CITIES)):
+def draw_map(tiles: pd.DataFrame, blds: pd.DataFrame, path: Path, seed: int, cities: dict = CITIES,
+             tile_note: str = TURKEY_TILE_NOTE, block_tiles: int = BLOCK_TILES) -> None:
+    ncols = min(4, len(cities) + 1)                  # one panel per city plus the legend; Türkiye: 2 x 4
+    nrows = math.ceil((len(cities) + 1) / ncols)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(4 * ncols, 4.3 * nrows), facecolor=COLORS["surface"],
+                             squeeze=False)
+    for ax, city in zip(axes.flat, sorted(cities)):
         g, b = tiles[tiles.city == city], blds[(blds.city == city) & blds.buffer]
         ox, oy, w = g.x_min.min(), g.y_max.max(), (g.x_max - g.x_min).iloc[0]
         for r in g.itertuples():
             ax.add_patch(Rectangle(((r.x_min - ox) / 1000, (r.y_min - oy) / 1000), w / 1000, w / 1000,
                                    facecolor=COLORS["test" if r.test else "pool"], edgecolor=COLORS["surface"], lw=0.5))
-        bs = BLOCK_TILES * w / 1000
-        for bx, by in {(x // BLOCK_TILES, y // BLOCK_TILES) for x, y in zip(g.gx, g.gy)}:
+        bs = block_tiles * w / 1000
+        for bx, by in {(x // block_tiles, y // block_tiles) for x, y in zip(g.gx, g.gy)}:
             ax.add_patch(Rectangle((bx * bs, -(by + 1) * bs), bs, bs, fill=False, edgecolor=COLORS["line"], lw=0.9))
         ax.scatter((b.x - ox) / 1000, (b.y - oy) / 1000, s=0.6, color=COLORS["buffer"], linewidths=0)
-        ax.set_title(f"{CITIES[city][0]}: {g[g.test].block.nunique()} test blocks", fontsize=11, color="#0b0b0b", loc="left")
+        ax.set_title(f"{cities[city][0]}: {g[g.test].block.nunique()} test blocks", fontsize=11, color="#0b0b0b", loc="left")
         ax.set_aspect("equal")
         ax.autoscale_view()
         ax.set_facecolor(COLORS["surface"])
@@ -123,20 +140,22 @@ def draw_map(tiles: pd.DataFrame, blds: pd.DataFrame, path: Path, seed: int) -> 
         for sp in ax.spines.values():
             sp.set_color("#c3c2b7")
         ax.set_xlabel("km", fontsize=8, color=COLORS["muted"])
-    city_axes = axes.flat[:len(CITIES)]
+    city_axes = axes.flat[:len(cities)]
     sx = max(np.ptp(ax.get_xlim()) for ax in city_axes)
     sy = max(np.ptp(ax.get_ylim()) for ax in city_axes)
     for ax in city_axes:  # same scale in every panel
         ax.set_xlim(ax.get_xlim()[0], ax.get_xlim()[0] + sx)
         ax.set_ylim(ax.get_ylim()[1] - sy, ax.get_ylim()[1])
-    leg = axes.flat[-1]
+    for ax in axes.flat[len(cities) + 1:]:
+        ax.axis("off")
+    leg = axes.flat[len(cities)]
     leg.axis("off")
     leg.legend(handles=[Patch(color=COLORS["test"], label="test tile"), Patch(color=COLORS["pool"], label="pool tile"),
-                        Line2D([], [], color=COLORS["line"], lw=0.9, label=f"block boundary ({BLOCK_TILES}×{BLOCK_TILES} tiles)"),
+                        Line2D([], [], color=COLORS["line"], lw=0.9, label=f"block boundary ({block_tiles}×{block_tiles} tiles)"),
                         Line2D([], [], ls="", marker="o", ms=3, color=COLORS["buffer"],
                                label=f"buffer building (≤{BUFFER_M} m from a test tile)")],
                loc="upper left", frameon=False, fontsize=10)
-    leg.text(0, 0.35, f"Tile side 312–358 m. North is up.\nSplit seed: {seed}", fontsize=9, color=COLORS["line"],
+    leg.text(0, 0.35, f"{tile_note}. North is up.\nSplit seed: {seed}", fontsize=9, color=COLORS["line"],
              transform=leg.transAxes, va="top")
     fig.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
