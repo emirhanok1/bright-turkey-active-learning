@@ -220,8 +220,63 @@ log = build(spec, WORK, Path("/tmp/bright_cache"), provenance_extra={"our_commit
 print(json.dumps({k: v for k, v in log.items() if k != "steps"}, indent=2))''',
 ]
 
+P1_NOTO_AGGREGATION = [
+    """# P1 · Noto: sıfır örnekli sağlama ve bina düzeyine aktarım kararı
+
+Eğitim yok, yalnız tahmin. Noto'yu hiç görmemiş hazır modeller Noto karolarında çalıştırılır (protokol Bölüm 4).
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → Your Datasets → `bright-v24-turkey-noto`.
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**. Tahmini süre 10 dakikadan az.
+
+**Ne yapar:**
+1. **Sağlama:** Noto'nun piksel etiketli 79 karosunun hepsinde, makalenin yöntemiyle sıfır örnekli mIoU. Beklenen (BRIGHT Tablo 10): DamageFormer 36,37, U-Net 31,02. Tutarsa Noto modeli ve veri yolu doğrulanmış olur.
+2. **Karar:** Bina etiketli 70 karodaki bütün binalarda (sıfır pikselliler hariç, yaklaşık 6.970) üç aktarım yöntemi: ortalama olasılık (varsayılan), çoğunluk oyu, sınıf ağırlıklı oy. Ölçüt bina düzeyi makro F1; bir seçenek varsayılanı en az 1 puan geçmezse varsayılan kalır.
+- Sonuçlar `/kaggle/working/p1_noto_aggregation/` altında: `p1_noto_aggregation.json` ve bina başına tahminler.""",
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/p1_noto_aggregation"),
+    '''import torch
+from bright_al import pilot
+from bright_al.models import build, load_checkpoint
+from bright_al.noto import EVENT, PAPER_MIOU, aggregation_report, vote_weights, zero_shot_miou
+from bright_al.splits import SplitManifest
+from bright_al.tiles import TileStore
+
+assert torch.cuda.is_available(), "select the GPU T4 x2 accelerator"
+device, workers = torch.device("cuda"), max(1, os.cpu_count() - 1)
+data = pilot.find_data_root()
+store = TileStore(data)
+manifest = SplitManifest.load(CODE / "ours" / "splits" / "noto_split_manifest.csv")
+weights = vote_weights(CODE / "ours" / "splits" / "source_pixel_counts.json")
+
+
+def noto_unseen(arch: str, name: str) -> torch.nn.Module:
+    model = build(arch, BRIGHT_ROOT)
+    load_checkpoint(model, data / "checkpoints" / f"ckpt_{name}_cross_event_zeroshot_{EVENT}.pth")
+    return model
+
+
+t0 = time.time()
+report = aggregation_report(noto_unseen("damageformer", "DamageFormer"), "damageformer", store, manifest, device,
+                            weights, WORK, workers)
+unet = zero_shot_miou(noto_unseen("unet", "UNet"), store, device, workers)
+report["unet_check"] = {**unet, "paper_miou": PAPER_MIOU["unet"], "matches_paper": unet["miou_all_tiles"] == PAPER_MIOU["unet"]}
+report.update(our_commit=our_commit, bright_commit=bright_commit, manifest_sha256=manifest.sha256,
+              wall_seconds=round(time.time() - t0))
+(WORK / "p1_noto_aggregation.json").write_text(json.dumps(report, indent=2))
+print(f"zero-shot mIoU on {report['n_tiles']} Noto tiles: DamageFormer {report['miou_all_tiles']} (paper {report['paper_miou']}), "
+      f"U-Net {unet['miou_all_tiles']} (paper {PAPER_MIOU['unet']})")
+print(f"buildings: {report['n_buildings']} on {report['n_labelled_tiles']} tiles")
+for m, s in report["scores"].items():
+    print(f"  {m:9s} macro F1 {s['macro_f1']:.4f} | recall destroyed {s['recall_destroyed']:.4f} | confusion {s['confusion']}")
+print("DECISION:", report["decision"])
+print(json.dumps(report, indent=2))''',
+]
+
 NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE,
-             "p0_sources_prep": P0_SOURCES_PREP}
+             "p0_sources_prep": P0_SOURCES_PREP,
+             "p1_noto_aggregation": P1_NOTO_AGGREGATION}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or NOTEBOOKS:

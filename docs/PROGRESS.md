@@ -173,3 +173,7 @@
   - Kod: yapılandırmaya zorunlu `loss_class_weights` alanı, `BrightLoss` sınıf ağırlıkları, `scripts/count_source_pixels.py`. Kasıtlı hata testlerde yakalandı; 99 test geçiyor.
 - **4 Kas 2026:** `bright-v24-sources` Kaggle veri seti doğrulandı (Kaggle CLI ile dosya listesinden): 8.565 dosya, 11,79 GB. Dört klasörde olay bazında sayılar beklenenle aynı; bina etiketli karolar `splits/source_tiles.txt` ile birebir aynı.
   - Kaggle CLI 2.2.5 ayrı bir sanal ortama kuruldu (`C:/Users/Monster/tools/kaggle-cli`); ana Python'ın paket listesi değişmedi. Token'ı Emirhan koydu.
+- **4 Kas 2026:** P1 başladı. İlk notebook hazırlandı: `notebooks/p1_noto_aggregation.ipynb` (`src/bright_al/noto.py`).
+  - Sağlama: Noto'yu görmemiş DamageFormer ve U-Net, Noto'nun 79 karosunda sıfır örnekli mIoU; beklenen BRIGHT Tablo 10 değerleri 36,37 ve 31,02. Değerler makalenin PDF'inde s. 18'deki tablodan okundu; metin çıkarımında satırlar bir kaymıştı, aynı tablodaki Türkiye satırı (37,20 / 37,82) eşleştirmeyi doğruladı.
+  - Karar: bina etiketli 70 karodaki bütün binalarda (tampon bu adımda yok; eğitim olmadığı için gerekmiyor) üç aktarım yöntemi, bina düzeyi makro F1, 1 puan kuralı. Oy ağırlıkları kaynak piksel sayımından.
+  - Testler: kural sınır durumları (tam 1 puan dahil), elle hesaplanmış örnek, sentetik karolarda uçtan uca. Kasıtlı iki hata yakalandı. Notebook'un ana hücresi yerelde CPU'da gerçek BRIGHT modelleriyle (sentetik görüntülerle) çalıştırıldı. 108 test geçiyor.
