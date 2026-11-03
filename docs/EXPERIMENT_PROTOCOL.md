@@ -42,7 +42,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 | Batch ve kırpıntı | Batch 4, gradyan biriktirme yok; kırpıntı 640 × 640 | F2: batch 8 belleğe sığmıyor. Biriktirme örnek başına maliyeti ve BatchNorm istatistiklerini değiştirmez; eğitim miktarı örnek sayısıyla tanımlanır |
 | Veri artırma | BRIGHT'ınki: yatay ve dikey çevirme (her biri 0,5 olasılıkla), 90°'nin katlarıyla döndürme (BRIGHT kodundaki gibi k ∈ {1, 2, 3}) | Aynı ön işlem, makaleyle karşılaştırılabilirlik |
 | Kırpıntı seçimi | Etiketli kümeden düzgün rastgele bir bina seçilir; kırpıntı, o binanın alan merkezini içeren rastgele bir 640 × 640 pencere olur | Seyrek etikette rastgele kırpıntıların çoğunda etiketli bina olmaz. Böylece eğitim miktarı etiketli bina sayısına bağlanır. BRIGHT'ın sınıf oranı kuralı (`cat_max_ratio`) kullanılmaz |
-| Eğitim maskesi | ROADMAP Bölüm 5. Etiketi açılmamış her ayak izi, tampondakiler dahil, 255 olur | Görev ayak izine koşullu |
+| Eğitim maskesi | ROADMAP Bölüm 5. Etiketi açılmamış her ayak izi, tampondakiler dahil, 255 olur. Çakışma: pikseli kapsayan açılmış binalar tek bir sınıfta birleşiyorsa piksel o sınıfı alır, birleşmiyorsa 255 olur; açılmamış binalar bu kararı değiştirmez (`data_summary.md` Bölüm 4'teki öneri; P0'da uygulandı) | Görev ayak izine koşullu |
 | Kaynak karışık ince ayar | Örneklerin ρ kadarı kaynak olay karolarından (tam etiketli, BRIGHT'ın rastgele kırpıntısıyla) | Aday ρ ∈ {0; 0,5}, P1'de seçilir (Bölüm 4) |
 
 ## 3. Tur başına eğitim miktarı

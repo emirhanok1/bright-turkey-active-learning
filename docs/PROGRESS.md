@@ -100,3 +100,10 @@
     - Özette ayar seçiminin yeri netleştirildi.
     - Yöntem'e strateji seçiminin gerekçesi eklendi.
 - **3 Kas 2026:** F7 hazırlığı: TYBS giriş rehberi ve TYBS'ye yapıştırılacak düz metinler (`basvuru/tybs_metin/`) hazırlandı. ÜYZ Rehberi 1.2.1–1.2.2 okundu; sabit beyan satırının kod, analiz ve görsel kullanımını kapsamadığı görüldü. Güncel satır önerildi, karar Emirhan'da.
+- **3 Kas 2026:** P0 (deney altyapısı) başladı. TYBS işleri Emirhan'da paralel sürüyor.
+  - Bina dizini ve eğitim maskesi yazıldı. Çakışma kuralı protokole işlendi; F1'de önerilmiş ama F3'te protokole yazılmamıştı.
+  - Gerçek veriyle doğrulandı:
+    - Dizin, F1 sayılarıyla birebir aynı: havuz 84.668, test 26.326 bina; 34 test bloğunun 23'ünde yıkılmış var.
+    - Bütün binalar açıkken maske, BRIGHT'ın piksel etiketiyle etiketli piksellerde %99,93, arka planda %99,93 aynı.
+  - Kasıtlı iki hatayı testler yakaladı (negatif kontrol).
+
