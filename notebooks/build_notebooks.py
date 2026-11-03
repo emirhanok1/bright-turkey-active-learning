@@ -196,7 +196,31 @@ def write(name: str, cells: list[str]) -> None:
     print("wrote", name)
 
 
-NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE}
+P0_SOURCES_PREP = [
+    """# P0 · Kaynak olaylar veri seti (BRIGHT v2.4)
+
+Türkiye ve Noto dışındaki 9 olayın karoları: Bata, Beyrut, Kongo, Haiti, Hawaii, La Palma, Libya, Marshall, Fas. P1'de kaynak karışımı (ρ) ve RQ2 havuzları için. Mevcut `bright-v24-turkey-noto` veri setine dokunmaz; ayrı bir veri seti olur.
+
+**Kaggle'da nasıl çalıştırılır:** Accelerator **None** (CPU yeter, GPU kotası harcamaz), **Internet açık**, `GITHUB_TOKEN` Secret'ı bağlı. **Save Version → Save & Run All (Commit)**. Tahmini süre 15–25 dakika, çıktı yaklaşık 7 GB (zip dizinlerinden ölçüldü: optik 4,99 GB, SAR 1,67 GB, etiketler).
+
+**Ne yapar** (`src/bright_al/dataset.py`, F2'deki doğrulanmış yol):
+1. Etiket zip'lerini indirir, MD5'lerini Zenodo v2.4 ile karşılaştırır, 9 olayın piksel ve bina etiketlerini çıkarır.
+2. Optik ve SAR görüntüleri Hugging Face aynasından çeker; her dosyanın boyut ve CRC32'sini Zenodo v2.4 arşiv dizinine karşı doğrular.
+3. Bütün karoları açıp biçimini kontrol eder; olay başına karo sayısını (toplam 2.202) ve bina etiketli karo sayısını (1.958) beklenenle karşılaştırır, `provenance.json` yazar.
+
+**Bitince:** Output sekmesi → **Create Dataset** → adı `bright-v24-sources`, Private.""",
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/bright_sources"),
+    '''from bright_al.dataset import DatasetSpec, build
+from bright_al.sources import EXPECTED_INSTANCE_LABELS, EXPECTED_TILES, SOURCE_EVENTS
+
+spec = DatasetSpec(events=SOURCE_EVENTS, checkpoints={}, expected_tiles=dict(EXPECTED_TILES),
+                   expected_labels=dict(EXPECTED_INSTANCE_LABELS))
+log = build(spec, WORK, Path("/tmp/bright_cache"), provenance_extra={"our_commit": our_commit})
+print(json.dumps({k: v for k, v in log.items() if k != "steps"}, indent=2))''',
+]
+
+NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE,
+             "p0_sources_prep": P0_SOURCES_PREP}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or NOTEBOOKS:

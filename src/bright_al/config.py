@@ -21,6 +21,7 @@ class Paths:
     init_checkpoint: str           # zero-shot model of the target event
     out: str                       # runs are written to out/<run_id>/
     source_tiles: str | None = None  # text file, one source-event tile id per line (rho > 0)
+    source_data: str | None = None   # dataset holding those tiles (rho > 0), e.g. the sources dataset
 
 
 @dataclass(frozen=True)
@@ -56,8 +57,8 @@ class RunConfig:
         Aggregator(self.aggregation, self.class_weights)  # validates the weights / method pairing
         if list(self.budgets_pct) != sorted(set(self.budgets_pct)) or len(self.budgets_pct) < 2:
             raise ValueError("budgets_pct must be strictly increasing, at least two values")
-        if not 0 <= self.rho <= 1 or (self.rho > 0 and not self.paths.source_tiles):
-            raise ValueError("rho must be in [0, 1]; rho > 0 needs paths.source_tiles")
+        if not 0 <= self.rho <= 1 or (self.rho > 0 and not (self.paths.source_tiles and self.paths.source_data)):
+            raise ValueError("rho must be in [0, 1]; rho > 0 needs paths.source_tiles and paths.source_data")
         if self.epochs < 1 or self.batch < 1 or self.crop > self.tile_size:
             raise ValueError("invalid epochs, batch or crop")
         if not self.run_id:

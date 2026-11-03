@@ -73,13 +73,13 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 | Eğitim miktarı E | 2, 5, 10 | Noto, 2 tohum | 3. turdaki (N_L = 2.540) Noto test yıkılmış recall'ı, tohum ortalaması. Bir aday daha ucuz bir adaydan 2 puandan az iyiyse ucuz olan seçilir |
 | Kaynak karışımı ρ | 0; 0,5 | Noto, aynı ızgara (E × ρ × 2 tohum) | Aynı ölçüt; fark 2 puandan azsa ρ = 0 |
 | Arka plan pikselleri | Kayba dahil (varsayılan) / yok say | Noto, seçilen E ve ρ ile, 2 tohum | Aynı ölçüt; fark 2 puandan azsa varsayılan kalır |
-| Bina düzeyine aktarım | Ortalama olasılık (varsayılan) / çoğunluk oyu / sınıf ağırlıklı oy | Türkiye dışı olayların doğrulama karoları, Türkiye'nin zero-shot modeliyle (yalnız tahmin) | Bina düzeyi makro F1; fark 1 puandan azsa varsayılan kalır |
+| Bina düzeyine aktarım | Ortalama olasılık (varsayılan) / çoğunluk oyu / sınıf ağırlıklı oy | Noto'nun bina etiketli 70 karosu, Noto'yu görmemiş hazır DamageFormer modeliyle (yalnız tahmin, eğitim yok) | Bina düzeyi makro F1; fark 1 puandan azsa varsayılan kalır |
 
-- **Sınıf ağırlıklı oy:** Her pikselin oyu, o sınıfın kaynak eğitim verisindeki piksel sıklığının tersiyle ağırlıklandırılır.
-- **Doğrulama karoları hakkında:** BRIGHT'ın zero-shot eğitim betiği, diğer olayların eğitim ve test listeleriyle eğitiyor ve en iyi checkpoint'i doğrulama listesindeki mIoU'ya göre seçiyor. Yani doğrulama karoları eğitime girmedi, ama checkpoint seçiminde kullanıldı. Aktarım yöntemlerini birbirine göre karşılaştırmak için bu kabul edilebilir.
+- **Sınıf ağırlıklı oy:** Her pikselin oyu, o sınıfın kaynak karolardaki (`splits/source_tiles.txt`) piksel sıklığının tersiyle ağırlıklandırılır. Türkiye ve Noto etiketleri bu sıklığa girmez.
+- **Aktarım kararı neden Noto'da (P0'da değişti, 3 Kasım):** F3'te bu karar Türkiye dışı olayların doğrulama karolarında verilecekti. P0'da kaynaktan kontrol edildi: BRIGHT'ın doğrulama listeleri (`standard_ML/val`), 2026 yarışmasının holdout listesiyle aynı ve bu karoların hiçbirinde bina etiketi yok. Kontrol 14 olayın hepsinde, sabitlenen BRIGHT commit'indeki listelerle yapıldı. Bu yüzden bina düzeyi ölçüm orada yapılamıyor. Diğer olayların eğitim ve test karoları ise hazır modellerin eğitiminde kullanıldı. Bina etiketi olan ve modelin hiç görmediği tek veri, Noto'yu görmemiş modelle Noto. Böylece P1'in bütün kararları vekil hedefte veriliyor.
 - **Kötüleşme kontrolü (ROADMAP P1):** Seçilen ayarla, her turda ince ayarlı model Noto testinde zero-shot modelden kötü olmamalı (yıkılmış recall ve makro F1). Kötüyse ρ = 0,5 seçeneği yeniden değerlendirilir.
 - **Eşik gerekçesi:** 2 puan, Noto testindeki yaklaşık 200 yıkılmış binada binom belirsizliğinin altında kalan farkların karar değiştirmemesi için konuldu. Eşitlikte daha ucuz ya da varsayılan seçenek seçilir.
-- **Veri seti:** Kaynak karışımı ve aktarım kararı için Türkiye ve Noto dışındaki BRIGHT olaylarının görüntüleri ve BRIGHT'ın bölme listeleri gerekir. Kaggle veri seti P0'da genişletilir.
+- **Kaynak karolar (P0'da hazırlandı):** `splits/source_tiles.txt`, 1.958 karo. BRIGHT'ın `standard_ML` eğitim ve test listelerinden, Türkiye ve Noto dışında optik görüntüsü Zenodo'da dağıtılan 9 olayın karoları: Bata, Beyrut, Kongo, Haiti, Hawaii, La Palma, Libya, Marshall, Fas. Bunlar hazır modellerin eğitimde gördüğü karolar; amaç unutmayı önlemek. Meksika, Myanmar ve Ukrayna'nın optik görüntüsü dağıtılmıyor ve bina etiketleri yok. Görüntüler ayrı bir Kaggle veri setinde (`bright-v24-sources`); Hugging Face ve Zenodo arşivleri 2.202 dosyanın hepsinde boyut ve CRC32 olarak aynı.
 
 ## 5. Aktif öğrenme döngüsü
 1. **Tur 0:** Tohum s'nin sorgu tohumuyla havuzdan rastgele 847 bina seçilir. Bu küme ve bu kümeyle eğitilen tur-0 modeli o tohumdaki bütün kollarda ortaktır.
@@ -180,7 +180,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 - Havuz geçişi: karo başına 0,407 sn (fp16). Bu bir tahmin: fp16 GPU süresi + fp32'de ölçülen GPU dışı süre.
 
 **Varsayımlar:**
-- Noto testi yaklaşık 18 karo. Aktarım kararında kaynak olaylardaki karo sayısı için üst sınır olarak 2.028 alındı (Türkiye dışındaki bütün instance etiketli karolar).
+- Noto testi yaklaşık 18 karo. Aktarım kararı P0'da Noto'nun 70 karosuna taşındı; tablodaki 2.028 karoluk satır üst sınır olarak bırakıldı.
 - %30 ek pay.
 - Koşular ikişer ikişer yan yana: iki GPU'da 1,82 kat iş hızı ölçüldü. Kota duvar saatiyle 1× düşüyor.
 - Haftalık kota 30 saat.

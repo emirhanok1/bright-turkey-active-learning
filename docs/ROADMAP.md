@@ -82,7 +82,7 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | Tur başına eğitim miktarı | Etiketli bina sayısına bağlı kural (ör. etiketli küme üzerinde sabit sayıda epoch eşdeğeri, üst sınırlı). Aynı bütçede bütün kollar aynı miktarı alır | Seçim yöntemi F3'te yazılır; seçim P1'de vekil hedefte (Noto) yapılır |
 | İnce ayar verisi | Türkiye'deki etiketli binalar + sabit oranda kaynak olay karoları. Az etiketle ince ayarda modelin kaynak bilgisini unutmasını önlemek için. Seçenek: yalnız Türkiye | Seçim yöntemi F3'te; seçim P1'de vekil hedefte (Noto) |
 | Arka plan pikselleri | Kayba dahil (Bölüm 5) | F3; P1'de "yok say" seçeneğiyle karşılaştırılır |
-| Bina düzeyine aktarım | Ortalama olasılık (Bölüm 5). Çoğunluk oyu ve sınıf ağırlıklı oyla karşılaştırılır | P1, yalnız Türkiye dışı olayların doğrulama verisinde |
+| Bina düzeyine aktarım | Ortalama olasılık (Bölüm 5). Çoğunluk oyu ve sınıf ağırlıklı oyla karşılaştırılır | P1, Noto'da, Noto'yu görmemiş hazır modelle (P0'da değişti; gerekçe `EXPERIMENT_PROTOCOL.md` Bölüm 4) |
 | k-center özellikleri | Karar katmanından önceki özellik haritası, ayak izi içinde ortalanır, L2 normalize edilir | F3; katman adı koda bakılarak sabitlenir |
 | Hibrit kol tetiği | Bölüm 4 | F3'te sayıyla |
 | Tohum sayısı | Asgari 3, genişletmede 5 | F2 süre ölçümü |
@@ -98,7 +98,7 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 | **Aday havuzu (P)** | Aday havuzu bloklarındaki bütün bina örnekleri. Sayısı N_P |
 | **Sorgu bütçesi** | Aktif öğrenmenin eğitim için etiketini açtığı bina sayısı ÷ N_P. %1'lik başlangıç dahil. "%5" her zaman bu oran demektir |
 | **Test (T)** | Test bloklarındaki binalar. Hiçbir karara girmez; yalnız raporlama içindir |
-| **Doğrulama** | Türkiye'de ayrı doğrulama seti yok. Tasarım kararları Türkiye dışında verilir:<br>• Aktarım yöntemi ve arka plan maskesi: Türkiye dışı olayların doğrulama verisinde.<br>• Eğitim miktarı kuralı ve ince ayar verisi: Noto depremini "vekil hedef" alarak. Noto'yu hiç görmemiş hazır DamageFormer modeli kullanılır (Zenodo'da var, doğrulandı) ve aynı az etiket protokolü uygulanır. Noto etiketleri açık: 79 karo; instance etiketi 70 karoda, toplam 6.981 bina (hasarsız 5.907 / hasarlı 283 / yıkılmış 791). Vekil hedef küçük olduğundan yalnız kaba kararlar için kullanılır.<br>Bu kararlar Türkiye test etiketlerini görmez. |
+| **Doğrulama** | Türkiye'de ayrı doğrulama seti yok. Tasarım kararları Türkiye dışında verilir:<br>• Aktarım yöntemi: Noto'da, Noto'yu görmemiş hazır modelin tahminleriyle. BRIGHT'ın doğrulama karolarında bina etiketi yok (P0'da kontrol edildi).<br>• Arka plan maskesi: Noto'da, eğitimle (F3).<br>• Eğitim miktarı kuralı ve ince ayar verisi: Noto depremini "vekil hedef" alarak. Noto'yu hiç görmemiş hazır DamageFormer modeli kullanılır (Zenodo'da var, doğrulandı) ve aynı az etiket protokolü uygulanır. Noto etiketleri açık: 79 karo; instance etiketi 70 karoda, toplam 6.981 bina (hasarsız 5.907 / hasarlı 283 / yıkılmış 791). Vekil hedef küçük olduğundan yalnız kaba kararlar için kullanılır.<br>Bu kararlar Türkiye test etiketlerini görmez. |
 | **Toplam etiketleme maliyeti** | Türkiye'de açılan etiketlerin toplamı, yani sorgu bütçesinin kendisi. Gizli bir doğrulama maliyeti yoktur. Bu, yeni bir afette gerçekçi olan durumdur |
 
 **Gerçek sayılar (F1):** N_P = 84.668, yani %1 = 847 bina, %5 = 4.233 bina.
@@ -345,7 +345,7 @@ Kota (P0'da ölçülen oranlarla): P1 35,3 + tek tohumun çekirdeği 13,3 ≈ 49
 ### P1 · Başlangıç çizgileri (Aralık 2026, ilk yarı) → İP2
 - Alt sınır: sıfır örnekli model, bizim test bloklarımızda
 - Üst sınır: aday havuzunun tamamıyla ince ayar
-- Bina düzeyine aktarım yöntemi ve arka plan maskesi kararı: Türkiye dışı olayların doğrulama verisinde verilir ve dondurulur
+- Bina düzeyine aktarım yöntemi ve arka plan maskesi kararı: Noto'da verilir ve dondurulur (aktarım: Noto'yu görmemiş modelle yalnız tahmin; maske: eğitimle)
 - Vekil hedef denemeleri (Noto): eğitim miktarı kuralı ve ince ayar verisi (yalnız hedef / kaynak karışık) seçilir ve dondurulur. Ayrıca her bütçede ince ayarlı modelin sıfır örnekli modelden kötü olmadığı burada kontrol edilir
 
 **Bitti:** Alt ve üst sınır belli. Aktarım yöntemi donduruldu.

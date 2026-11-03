@@ -111,7 +111,8 @@ class ActiveLearningRun:
         plan = make_plan(rows, n_samples, plan_rng(cfg.train_seed, r), source_tiles=self.source_tiles,
                          rho=cfg.rho, crop=cfg.crop, tile_size=cfg.tile_size)
         opened = rows.groupby("tile").ann_id.apply(frozenset).to_dict()
-        dataset = PlannedCrops(self.store, plan, opened, cfg.background, cfg.crop)
+        source_store = TileStore(Path(cfg.paths.source_data)) if cfg.rho > 0 else None
+        dataset = PlannedCrops(self.store, plan, opened, cfg.background, cfg.crop, source_store)
         total = n_samples // cfg.batch
         start = 0
         if partial.exists():

@@ -141,4 +141,11 @@
   - Yeni değerler: asgari yaklaşık 75, bütün genişletmeler yaklaşık 280 kota saati (önce 67 ve 249).
   - Yöntem'de kaynağı "deney kodunun ön sürümüyle gerçek veride yapılan deneme koşusu" olarak yazıldı.
   - Tam taslak ve TYBS düz metinleri yeniden üretildi; eski sayı kalmadı.
+- **3 Kas 2026:** P0 kaynak olaylar hazırlığı:
+  - Kaynaktan kontrol edildi: BRIGHT'ın doğrulama listeleri, 2026 holdout'uyla aynı ve 14 olayın hiçbirinde bina etiketi yok. Bu yüzden aktarım yöntemi kararı Noto'ya taşındı; Noto'yu görmemiş hazır modelle, yalnız tahminle. Protokol ve ROADMAP güncellendi.
+  - Formda dört cümle buna göre düzeltildi (1.2, Yöntem, 3.1, Özet): Artık bütün ayarlar Noto'da seçiliyor. Tam taslak ve TYBS metinleri yeniden üretildi.
+  - Kaynak karolar `splits/source_tiles.txt`: 9 olay, 1.958 karo, sabit BRIGHT commit'indeki listelerden, SHA-256 ile.
+  - Hugging Face ve Zenodo arşivleri 9 olayın 2.202 dosyasında boyut ve CRC32 olarak aynı. Bütün karolar 1024×1024.
+  - Kaynak veri seti için Kaggle notebook'u hazırlandı (`p0_sources_prep`, CPU, yaklaşık 7 GB). Kaynak örnekler artık ayrı veri setinden okunuyor.
+  - Veri seti bulucu, birden fazla veri seti bağlandığında yanlışlıkla durmayacak şekilde düzeltildi.
 

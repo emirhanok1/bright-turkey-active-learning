@@ -30,7 +30,7 @@ def test_find_data_root(tmp_path):
     (root / "provenance.json").write_text(json.dumps({"tiles": EXPECTED_TILES}))
     assert find_data_root(tmp_path / "input") == root
     (root / "provenance.json").write_text(json.dumps({"tiles": {"turkey-earthquake": 2}}))
-    with pytest.raises(ValueError):
+    with pytest.raises(FileNotFoundError, match="turkey-earthquake': 2"):   # wrong counts never pass
         find_data_root(tmp_path / "input")
     with pytest.raises(FileNotFoundError):
         find_data_root(tmp_path / "empty")

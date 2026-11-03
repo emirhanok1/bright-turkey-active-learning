@@ -39,8 +39,9 @@ class PlannedCrops(Dataset):
     """Crops of a sample plan. Target: the round's training mask (Türkiye) or BRIGHT's label (source tiles)."""
 
     def __init__(self, store: TileStore, plan: list[Sample], opened: dict[str, frozenset[int]],
-                 background: str = "include", crop: int = CROP):
+                 background: str = "include", crop: int = CROP, source_store: TileStore | None = None):
         self.store, self.plan, self.opened, self.background, self.crop = store, plan, opened, background, crop
+        self.source_store = source_store or store            # source-event tiles may live in another dataset
         self._footprints: dict[str, TileFootprints] = {}   # per worker process
 
     def __len__(self) -> int:
@@ -48,7 +49,7 @@ class PlannedCrops(Dataset):
 
     def _target(self, s: Sample) -> np.ndarray:
         if s.source:
-            return self.store.target(s.tile)
+            return self.source_store.target(s.tile)
         if s.tile not in self._footprints:
             self._footprints[s.tile] = TileFootprints(self.store.labels(s.tile))
         return training_target(self._footprints[s.tile], self.opened.get(s.tile, frozenset()), self.background)
@@ -58,7 +59,8 @@ class PlannedCrops(Dataset):
         target = self._target(s)
         y0, x0 = (bright_crop(target, self.crop, np.random.default_rng(s.seed)) if s.source else (s.y0, s.x0))
         win = (slice(y0, y0 + self.crop), slice(x0, x0 + self.crop))
-        pre, post = self.store.pre(s.tile), self.store.post(s.tile)
+        store = self.source_store if s.source else self.store
+        pre, post = store.pre(s.tile), store.post(s.tile)
         if pre.shape[:2] != target.shape or post.shape != target.shape:
             raise ValueError(f"{s.tile}: image and label sizes differ")
         pre, post = model_inputs(pre[win], post[win])

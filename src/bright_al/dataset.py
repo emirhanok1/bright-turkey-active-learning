@@ -51,6 +51,21 @@ class DatasetSpec:
     expected_labels: dict | None = None
 
 
+def find_dataset(expected_tiles: dict, base: str | Path = "/kaggle/input") -> Path:
+    """Root of the attached dataset whose provenance.json lists exactly these tile counts per event.
+
+    Several datasets may be attached (target and sources), so non-matching ones are skipped, not errors.
+    """
+    found = []
+    for p in sorted(Path(base).rglob("provenance.json")):
+        if (p.parent / "pre-event").is_dir() and (p.parent / "target").is_dir():
+            tiles = json.loads(p.read_text())["tiles"]
+            if tiles == expected_tiles:
+                return p.parent
+            found.append(tiles)
+    raise FileNotFoundError(f"no dataset with tiles {expected_tiles} under {base}; found {found}")
+
+
 def tile_id(name: str) -> str:
     return Path(name).name.rsplit("_", 2)[0]  # e.g. turkey-earthquake_00000123
 

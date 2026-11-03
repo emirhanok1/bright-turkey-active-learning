@@ -92,3 +92,14 @@ def test_interrupted_round_resumes_to_identical_weights(tmp_path):
     assert rest["batches"] == 3
     for a, b in zip(m_full.parameters(), m2.parameters()):
         torch.testing.assert_close(a, b, rtol=0, atol=0)
+
+
+def test_source_samples_are_read_from_the_source_dataset(tmp_path):
+    make_tile(tmp_path / "target", TILE)
+    make_tile(tmp_path / "sources", "bata-explosion_00000001")
+    plan = [Sample("bata-explosion_00000001", True, -1, -1, False, False, 1, seed=3)]
+    _, _, target = PlannedCrops(TileStore(tmp_path / "target"), plan, {}, crop=8,
+                                source_store=TileStore(tmp_path / "sources"))[0]
+    assert set(target.unique().tolist()) <= {0, 1, 3}
+    with pytest.raises(FileNotFoundError):                       # not in the target dataset
+        PlannedCrops(TileStore(tmp_path / "target"), plan, {}, crop=8)[0]

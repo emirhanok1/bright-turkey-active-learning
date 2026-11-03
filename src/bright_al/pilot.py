@@ -16,6 +16,7 @@ import torch
 
 from .bench import checkpoint_timing, gpu_tiles, random_crops, sweep
 from .checkpoint import load_state
+from .dataset import find_dataset
 from .evaluate import BUILDING_COLUMNS, PROBS, evaluate
 from .models import BrightLoss, build, load_checkpoint
 from .splits import POOL, TEST, SplitManifest
@@ -49,12 +50,7 @@ class PilotContext:
 
 def find_data_root(base: str | Path = "/kaggle/input") -> Path:
     """The attached dataset built by notebooks/f2_data_prep.ipynb (identified by its provenance.json)."""
-    for p in sorted(Path(base).rglob("provenance.json")):
-        if (p.parent / "pre-event").is_dir() and (p.parent / "target").is_dir():
-            if json.loads(p.read_text())["tiles"] != EXPECTED_TILES:
-                raise ValueError(f"{p}: unexpected tile counts")
-            return p.parent
-    raise FileNotFoundError(f"no BRIGHT dataset with provenance.json under {base}")
+    return find_dataset(EXPECTED_TILES, base)
 
 
 def environment(ctx: PilotContext, commits: dict) -> dict:
