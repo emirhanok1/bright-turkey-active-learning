@@ -5,8 +5,8 @@
 | F0 Hazırlık | Devam ediyor | 27 Eki – 2 Kas | Repo ve yol haritası hazır. Kaggle telefonu doğrulandı (GPU kotası 30 saat/hafta), başvuru belgeleri indirildi. Kalan: ARBİS |
 | F1 Veri pilotu | Bitti (onaylandı) | 1 Kas | Sayılar doğrulandı; bölme, manifest ve harita hazır (`data_summary.md`) |
 | F2 Hesaplama pilotu | Bitti (onaylandı) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
-| F3 Deney protokolü | Bitti (onay bekliyor) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
-| F4 Proje yönetimi | Bekliyor | 4–5 Kas | |
+| F3 Deney protokolü | Bitti (onaylandı) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
+| F4 Proje yönetimi | Devam ediyor | 3–5 Kas | |
 | F5 Form metinleri | Bekliyor | 3–5 Kas | 1. parça 3 Kas akşamı, 2. parça 5 Kas akşamı danışmana |
 | F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
 | F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
@@ -72,3 +72,4 @@
   - p = 0,5. 2 × 2 blok duyarlılık analizi: 27 üst blok.
   - RQ2 küçültüldü.
   - Asgari plan yaklaşık 67 kota saati (2,2 hafta); bütün genişletmelerle 249 saat (8,3 hafta).
+- **3 Kas 2026:** F3 onaylandı. Onaydan önceki taramada, 2 Kasım'daki karo okuma düzeltmesinin testi olmadığı görüldü; test eklendi (eski kodla düşüyor). F4 başladı.

@@ -25,3 +25,5 @@ def test_tile_store_reads_bright_layout(tmp_path):
     assert store.tile_ids("turkey-earthquake") == [tile]
     assert store.pre(tile).shape == (4, 4, 3) and store.post(tile).max() == 1 and store.target(tile).min() == 3
     assert not store.has_labels(tile)
+    # torch.from_numpy warns on read-only arrays
+    assert all(a.flags.writeable for a in (store.pre(tile), store.post(tile), store.target(tile)))
