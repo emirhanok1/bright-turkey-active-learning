@@ -253,9 +253,8 @@ Takvim 1 Kasım'da sıkıştırıldı; güncel tarihler aşağıda ve `PROGRESS.
    - Kesintide, bir önceki sürümün çıktısındaki checkpoint'ten devam edilir.
 
 **Çıktılar:**
-- `notebooks/kaggle_pilot.ipynb`
-- pilot sonuç tablosu
-- ölçülen süreler
+- `notebooks/f2_data_prep.ipynb`, `f2_pilot.ipynb`, `f2_resume_check.ipynb` (`notebooks/build_notebooks.py` üretir)
+- pilot sonuç tablosu ve ölçülen süreler: `docs/compute_pilot.md`
 - `requirements.txt`
 
 **Bitti:** Yeniden üretim makaleyle tutarlı; fark varsa nedeni yazılı. Süreler F3'teki koşu matrisine girecek biçimde ölçüldü.

@@ -178,7 +178,7 @@ def resume_report(ctx: PilotContext, state_path: Path, extra_steps: int = 5) -> 
         scaler.scale(loss).backward()
         scaler.step(optimizer)
         scaler.update()
-        losses.append(float(loss))
+        losses.append(float(loss.detach()))
     after = {int(s["step"]) for s in optimizer.state_dict()["state"].values()}
     return {"resumed_from_step": step, "optimizer_step_restored": sorted(restored), "saved_loss_last": extra["loss_last"],
             "losses_after_resume": losses, "optimizer_step_after": sorted(after),

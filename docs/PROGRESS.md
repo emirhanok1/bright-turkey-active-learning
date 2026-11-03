@@ -4,7 +4,7 @@
 |---|---|---|---|
 | F0 Hazırlık | Devam ediyor | 27 Eki – 2 Kas | Repo ve yol haritası hazır. Kaggle telefonu doğrulandı (GPU kotası 30 saat/hafta), başvuru belgeleri indirildi. Kalan: ARBİS |
 | F1 Veri pilotu | Bitti (onaylandı) | 1 Kas | Sayılar doğrulandı; bölme, manifest ve harita hazır (`data_summary.md`) |
-| F2 Hesaplama pilotu | Devam ediyor | 2–3 Kas | Notebook'u yürütücü Kaggle'da çalıştırır |
+| F2 Hesaplama pilotu | Bitti (onay bekliyor) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
 | F3 Deney protokolü | Bekliyor | 2–3 Kas | |
 | F4 Proje yönetimi | Bekliyor | 4–5 Kas | |
 | F5 Form metinleri | Bekliyor | 3–5 Kas | 1. parça 3 Kas akşamı, 2. parça 5 Kas akşamı danışmana |
@@ -56,3 +56,9 @@
   - Türkiye 1.114 + Noto 79 karo; instance etiketi 1.001 + 70. Görüntüler HF aynasından çekildi; her dosyanın boyutu ve CRC32'si Zenodo v2.4 ile aynı. Etiket zip'leri ve dört checkpoint MD5 ile doğrulandı.
   - Özel Kaggle veri seti `bright-v24-turkey-noto` (7,31 GB) oluşturuldu. Veri seti, notebook'un kendi içinde çalışan ilk sürümüyle üretildi (commit `91eca1c`); kod sonra `src/bright_al/dataset.py`'ye taşındı.
   - `GITHUB_TOKEN` Secret'ı kayıtlı (Save & Run All) çalıştırmada okunabildi.
+- **2 Kas 2026:** F2 pilotu (Kaggle, T4×2, 29,5 dk; ayrıntılar `compute_pilot.md`):
+  - Zero-shot mIoU makaleyle aynı: DamageFormer 37,20, U-Net 37,82.
+  - Bizim test bölmemizde yıkılmış bina recall'ı DamageFormer'da 3/450, U-Net'te 2/450.
+  - DamageFormer crop 640'ta en fazla batch 4 alıyor. fp16 eğitimi 2,9 kat hızlandırıyor. İki GPU'da yan yana iki koşu toplam 1,82 kat iş hızı veriyor.
+  - T4×2 kotadan duvar saatiyle 1× düşüyor (kota sayfasında ölçüldü).
+- **3 Kas 2026:** Kaldığı yerden devam testi ayrı bir Kaggle çalıştırmasında geçti. F2 bitti, onay bekliyor.
