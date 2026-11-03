@@ -115,4 +115,9 @@
   - Yerel Python'a torchvision 0.27.0+cpu kuruldu (Emirhan onayıyla; torch'a dokunulmadı).
   - Gerçek DamageFormer mimarisi yerelde çalıştırıldı: `fusion_layer_3` çıktısı 256 kanal ve 1/4 çözünürlük. F3'ten beri açık olan varsayım doğrulandı. Çalışma sırasında da her karoda kontrol ediliyor.
   - Hücre ağırlıkları PyTorch'un `avg_pool2d` sonucuyla, bina özelliği kaba kuvvet hesabıyla aynı. Kasıtlı hata testlere yakalatıldı.
+- **3 Kas 2026:** P0 eğitim döngüsü yazıldı.
+  - Etiketli binanın merkezini içeren kırpıntı; kaynak karolarda BRIGHT'ın kırpma kuralı; BRIGHT'ın çevirme ve döndürmesi (kaynaktan doğrulandı: döndürme her zaman, k ∈ {1, 2, 3}).
+  - Turun örnek planı baştan üretiliyor.
+  - Testler: Artırma, 12 kombinasyonun hepsinde BRIGHT'ın numpy işlemleriyle birebir aynı. Kesilip devam eden tur, kesintisiz turla sıfır toleransla aynı ağırlıkları veriyor.
+  - S'nin 4'ün katına yuvarlanması protokole işlendi.
 

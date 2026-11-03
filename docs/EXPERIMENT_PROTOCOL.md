@@ -47,6 +47,8 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 
 ## 3. Tur başına eğitim miktarı
 **Kural:** Bir turdaki eğitim örneği sayısı S = min(20.000, E × N_L); iterasyon = S / 4.
+- S, 4'ün katına aşağı yuvarlanır (ör. 2 × 847 = 1.694 → 1.692). Fark en fazla 3 örnek; bütün kollar aynı N_L'yi gördüğü için eşitlik bozulmaz (P0'da eklendi).
+- Turun bütün örnekleri baştan bir plan olarak, (eğitim tohumu, tur) çiftinden üretilir. Kesilen tur, planın kaldığı yerinden aynı örneklerle devam eder (P0'da test edildi).
 - N_L her turda bütün kollarda aynı olduğu için kollar aynı miktarda eğitilir.
 - Üst sınır 20.000 örnek, yani 5.000 iterasyon. Bu, T4'te yaklaşık 78 dakika.
 
