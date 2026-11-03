@@ -16,7 +16,7 @@ import torch
 
 from .bench import checkpoint_timing, gpu_tiles, random_crops, sweep
 from .checkpoint import load_state
-from .evaluate import BUILDING_COLUMNS, evaluate
+from .evaluate import BUILDING_COLUMNS, PROBS, evaluate
 from .models import BrightLoss, build, load_checkpoint
 from .splits import POOL, TEST, SplitManifest
 from .tiles import TileStore
@@ -96,8 +96,8 @@ def zero_shot_report(ctx: PilotContext, model: torch.nn.Module, arch: str, tiles
     if sample:
         fast = evaluate(model, ctx.store, sample, ctx.manifest, ctx.device, amp=True, workers=workers, log_every=0)
         in_sample = set(sample)
-        fp32 = {(r[0], r[1]): int(np.argmax(r[4:])) for r in res.buildings if r[0] in in_sample}
-        agree = [fp32[(r[0], r[1])] == int(np.argmax(r[4:])) for r in fast.buildings]
+        fp32 = {(r[0], r[1]): int(np.argmax(r[PROBS])) for r in res.buildings if r[0] in in_sample}
+        agree = [fp32[(r[0], r[1])] == int(np.argmax(r[PROBS])) for r in fast.buildings]
         report["amp_inference"] = {"tiles": len(sample),
                                    "seconds_per_tile_mean": round(float(np.mean(list(fast.tile_seconds.values()))), 4),
                                    "building_label_agreement_with_fp32": round(float(np.mean(agree)), 4) if agree else None}

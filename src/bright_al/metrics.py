@@ -1,6 +1,8 @@
 """Pixel metrics (identical to BRIGHT's Evaluator) and building-level damage metrics."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 N_CLASSES = 4          # 0 background, 1 intact, 2 damaged, 3 destroyed
@@ -30,8 +32,8 @@ class PixelConfusion:
         return float(np.nanmean(self.iou()))
 
 
-def footprint_mean(damage_probs: np.ndarray, crop: tuple[int, int, np.ndarray]) -> np.ndarray:
-    """Mean damage-class probabilities over one footprint.
+def footprint_pixels(damage_probs: np.ndarray, crop: tuple[int, int, np.ndarray]) -> np.ndarray:
+    """(3, n) damage-class probabilities of the n pixels of one footprint.
 
     damage_probs: (3, H, W) softmax over the intact/damaged/destroyed logits, i.e. background dropped and the
     three classes renormalised per pixel (ROADMAP section 5). crop: (y0, x0, mask) from footprints.rasterize.
@@ -39,7 +41,35 @@ def footprint_mean(damage_probs: np.ndarray, crop: tuple[int, int, np.ndarray]) 
     y0, x0, mask = crop
     if not mask.any():
         raise ValueError("empty footprint")
-    return damage_probs[:, y0:y0 + mask.shape[0], x0:x0 + mask.shape[1]][:, mask].mean(axis=1)
+    return damage_probs[:, y0:y0 + mask.shape[0], x0:x0 + mask.shape[1]][:, mask]
+
+
+def footprint_mean(damage_probs: np.ndarray, crop: tuple[int, int, np.ndarray]) -> np.ndarray:
+    """Mean damage-class probabilities over one footprint."""
+    return footprint_pixels(damage_probs, crop).mean(axis=1)
+
+
+@dataclass(frozen=True)
+class FootprintSummary:
+    """What every aggregation method and the entropy score need, so pixels need not be kept."""
+    mean: np.ndarray     # (3,) mean probabilities
+    votes: np.ndarray    # (3,) number of pixels whose argmax is each class
+    entropy: float       # mean pixel entropy (nats); a mean, not a sum, so large buildings get no advantage
+
+
+def footprint_summary(damage_probs: np.ndarray, crop: tuple[int, int, np.ndarray]) -> FootprintSummary:
+    p = footprint_pixels(damage_probs, crop).astype(np.float64)
+    plogp = np.where(p > 0, p * np.log(np.where(p > 0, p, 1.0)), 0.0)
+    votes = np.bincount(p.argmax(axis=0), minlength=3)
+    return FootprintSummary(p.mean(axis=1), votes, float(-plogp.sum(axis=0).mean()))
+
+
+def aulc(budgets, values) -> float:
+    """Area under a learning curve divided by the budget span (trapezoid rule), i.e. in the units of `values`."""
+    b, v = np.asarray(budgets, dtype=float), np.asarray(values, dtype=float)
+    if b.shape != v.shape or b.size < 2 or np.any(np.diff(b) <= 0):
+        raise ValueError("need at least two strictly increasing budgets, one value each")
+    return float(np.sum((v[1:] + v[:-1]) / 2 * np.diff(b)) / (b[-1] - b[0]))
 
 
 class BuildingConfusion:

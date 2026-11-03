@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from bright_al.metrics import BuildingConfusion, PixelConfusion, footprint_mean
+from bright_al.metrics import BuildingConfusion, PixelConfusion, aulc, footprint_mean, footprint_summary
 
 
 def test_pixel_confusion_hand_example():
@@ -38,3 +38,21 @@ def test_building_confusion_undefined_precision_is_nan():
     bc = BuildingConfusion()
     bc.update([3], [1])
     assert np.isnan(bc.precision()[2]) and bc.recall()[2] == 0
+
+
+def test_footprint_summary_mean_votes_and_mean_entropy():
+    probs = np.zeros((3, 2, 2))
+    probs[:, 0, 0] = [0.5, 0.5, 0.0]   # entropy ln 2; argmax tie -> class index 0
+    probs[:, 0, 1] = [0.0, 0.0, 1.0]   # entropy 0
+    probs[:, 1, 0] = [0.2, 0.2, 0.6]   # outside the footprint
+    s = footprint_summary(probs, (0, 0, np.array([[True, True]])))
+    assert s.mean == pytest.approx([0.25, 0.25, 0.5])
+    assert list(s.votes) == [1, 0, 1]
+    assert s.entropy == pytest.approx(np.log(2) / 2)
+
+
+def test_aulc_is_the_trapezoid_area_over_the_budget_span():
+    assert aulc([1, 2, 3, 4, 5], [0.0, 0.1, 0.2, 0.3, 0.4]) == pytest.approx(0.2)   # (0.05+0.15+0.25+0.35) / 4
+    assert aulc([1, 3], [0.2, 0.6]) == pytest.approx(0.4)
+    with pytest.raises(ValueError):
+        aulc([1, 1], [0.1, 0.2])

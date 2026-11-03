@@ -22,6 +22,10 @@ def test_evaluate_pixel_and_building_metrics(tmp_path):
     assert m["recall_destroyed"] == 1.0 and m["recall_intact"] == 1.0 and m["n_buildings"] == 2
     assert res.pixel.matrix.sum() == 16 * 16 and "test" in res.pixel_by_split
     assert res.pixel.matrix[3, 3] == 16 and res.pixel.matrix[1, 1] == 16  # both 4x4 buildings right at pixel level
+    row = next(r for r in res.buildings if r[1] == 1)  # destroyed 4x4 building: 16 votes for "destroyed"
+    assert row[7:10] == (0, 0, 16) and 0 <= row[10] < 0.01
+    from bright_al.aggregation import Aggregator
+    assert res.building_metrics("test", Aggregator("majority"))["recall_destroyed"] == 1.0
 
 
 def test_checkpoint_roundtrip_restores_state(tmp_path):

@@ -8,12 +8,15 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
 
+from .aggregation import Aggregator
 from .footprints import TileLabels, rasterize
-from .metrics import BuildingConfusion, PixelConfusion, footprint_mean
+from .metrics import BuildingConfusion, PixelConfusion, footprint_summary
 from .splits import TEST, SplitManifest, TileSplit
 from .tiles import TileStore, model_inputs
 
-BUILDING_COLUMNS = ("tile", "ann_id", "label", "split", "p_intact", "p_damaged", "p_destroyed")
+BUILDING_COLUMNS = ("tile", "ann_id", "label", "split", "p_intact", "p_damaged", "p_destroyed",
+                    "v_intact", "v_damaged", "v_destroyed", "entropy")
+PROBS, VOTES, ENTROPY = slice(4, 7), slice(7, 10), 10  # positions in a building row
 
 
 class TileDataset(Dataset):
@@ -38,20 +41,23 @@ class EvalResult:
     buildings: list = field(default_factory=list)                                 # rows of BUILDING_COLUMNS
     tile_seconds: dict = field(default_factory=dict)                              # tile -> inference seconds
 
-    def building_metrics(self, split: str = TEST) -> dict:
+    def building_metrics(self, split: str = TEST, aggregator: Aggregator = Aggregator()) -> dict:
         rows = [r for r in self.buildings if r[3] == split]
         bc = BuildingConfusion()
-        bc.update([r[2] for r in rows], [int(np.argmax(r[4:])) + 1 for r in rows])
+        if rows:
+            pred = aggregator.labels(np.array([r[PROBS] for r in rows]), np.array([r[VOTES] for r in rows]))
+            bc.update([r[2] for r in rows], pred)
         return bc.summary()
 
 
 def building_rows(labels: TileLabels, damage_probs: np.ndarray, split: TileSplit) -> list[tuple]:
-    """Mean damage probabilities per usable building of a tile (ROADMAP section 5)."""
+    """Footprint summary (mean probabilities, votes, mean entropy) per usable building of a tile."""
     rows = []
     for b in labels.buildings:
         if split.usable(b.ann_id):
-            p = footprint_mean(damage_probs, rasterize(b.polygon, labels.width, labels.height))
-            rows.append((labels.tile_id, b.ann_id, b.label, split.split, *map(float, p)))
+            s = footprint_summary(damage_probs, rasterize(b.polygon, labels.width, labels.height))
+            rows.append((labels.tile_id, b.ann_id, b.label, split.split, *map(float, s.mean),
+                         *map(int, s.votes), s.entropy))
     return rows
 
 
