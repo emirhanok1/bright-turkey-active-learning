@@ -146,7 +146,7 @@
   - Formda dört cümle buna göre düzeltildi (1.2, Yöntem, 3.1, Özet): Artık bütün ayarlar Noto'da seçiliyor. Tam taslak ve TYBS metinleri yeniden üretildi.
   - Kaynak karolar `splits/source_tiles.txt`: 9 olay, 1.958 karo, sabit BRIGHT commit'indeki listelerden, SHA-256 ile.
   - Hugging Face ve Zenodo arşivleri 9 olayın 2.202 dosyasında boyut ve CRC32 olarak aynı. Bütün karolar 1024×1024.
-  - Kaynak veri seti için Kaggle notebook'u hazırlandı (`p0_sources_prep`, CPU, yaklaşık 7 GB). Kaynak örnekler artık ayrı veri setinden okunuyor.
+  - Kaynak veri seti için Kaggle notebook'u hazırlandı (`p0_sources_prep`, CPU, açılmış hâli 11,8 GB). Kaynak örnekler artık ayrı veri setinden okunuyor.
   - Veri seti bulucu, birden fazla veri seti bağlandığında yanlışlıkla durmayacak şekilde düzeltildi.
 - **3 Kas 2026:** P0 Noto bölmesi (`scripts/make_noto_split.py`, `splits/noto_split_manifest.csv`, harita `docs/img/noto_block_map.png`):
   - F1'in 100 m tamponu ve %20–30 test payı kuralları aynen kaldı. Veri yüzünden iki değişiklik zorunlu oldu, gerekçeleri protokol Bölüm 4'te:
@@ -159,3 +159,8 @@
     - Sınıf toplamları etiket sayımıyla aynı (5.907 / 283 / 791).
     - `make_split.py` parametreli hâle getirildi; Türkiye manifesti yeniden üretildi ve bayt bayt aynı çıktı (sha a49933c5…5475).
     - Yeni testlere kasıtlı hatalar yakalatıldı. 95 testin hepsi geçiyor.
+- **3 Kas 2026:** P0 kaynak olaylar veri seti Kaggle'da üretildi (`p0_sources_prep`, CPU, 10 dakika; commit f673452, BRIGHT commit 59269142).
+  - Bina etiketi zip'inin MD5'i tuttu: 1.958 dosya. Piksel etiketleri 2.202 dosya. Optik ve SAR'ın 2.202'şer dosyası, boyut ve CRC32 olarak Zenodo arşiviyle aynı.
+  - Olay başına karo ve bina etiketi sayıları `sources.py`'deki beklenen değerlerle birebir aynı; bozuk karo yok.
+  - Boyut 11,8 GB (açılmış hâli). Notebook metnindeki "yaklaşık 7 GB" yanlıştı: indirilen zip'lerin boyutuydu ve 2,3 GB'lık piksel etiketlerini saymıyordu. Metin düzeltildi.
+  - Kalan: Output sekmesinden `bright-v24-sources` veri setinin oluşturulması (Emirhan).
