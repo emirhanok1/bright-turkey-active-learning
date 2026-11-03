@@ -56,3 +56,13 @@ def test_aulc_is_the_trapezoid_area_over_the_budget_span():
     assert aulc([1, 3], [0.2, 0.6]) == pytest.approx(0.4)
     with pytest.raises(ValueError):
         aulc([1, 1], [0.1, 0.2])
+
+
+def test_macro_f1_is_nan_without_warning_when_every_class_is_undefined():
+    import warnings
+    bc = BuildingConfusion()
+    bc.update([3, 3], [1, 1])                       # intact never true, destroyed never predicted
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        s = bc.summary()
+    assert np.isnan(s["macro_f1"])

@@ -1,0 +1,61 @@
+"""One command for one seed: python -m bright_al.run --config run.yaml [--arms random,entropy] [--round0-only]
+
+Re-running the same command resumes an interrupted run.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import pandas as pd
+import torch
+
+from .al_loop import ActiveLearningRun
+from .buildings import BuildingIndex
+from .config import RunConfig
+from .models import BrightLoss, build, load_checkpoint
+from .runlog import environment
+from .splits import SplitManifest
+from .tiles import TileStore
+
+
+def load_index(manifest: SplitManifest, store: TileStore, cache_dir: Path) -> BuildingIndex:
+    """Building index, cached per manifest hash (building it rasterises every footprint once)."""
+    cache = cache_dir / f"building_index_{manifest.sha256[:12]}.csv"
+    if cache.exists():
+        return BuildingIndex(pd.read_csv(cache, dtype={"tile": str, "split": str, "city": str, "block": str}))
+    index = BuildingIndex.build(manifest, (store.labels(t) for t in manifest.tiles() if store.has_labels(t)))
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    index.frame.to_csv(cache, index=False)
+    return index
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Run (or resume) the active-learning loop of one seed.")
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--arms", help="comma-separated subset of the configured arms")
+    ap.add_argument("--round0-only", action="store_true", help="train and evaluate the shared round 0 only")
+    ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]), help="git checkout for provenance")
+    args = ap.parse_args(argv)
+
+    cfg = RunConfig.load(args.config)
+    arms = args.arms.split(",") if args.arms else None
+    if arms and not set(arms) <= set(cfg.arms):
+        raise SystemExit(f"--arms {arms} is not a subset of the configured arms {list(cfg.arms)}")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    store, manifest = TileStore(Path(cfg.paths.data)), SplitManifest.load(cfg.paths.manifest)
+    index = load_index(manifest, store, Path(cfg.paths.out))
+
+    def model_factory():
+        model = build(cfg.arch, cfg.paths.bright_root)
+        load_checkpoint(model, cfg.paths.init_checkpoint)
+        return model
+
+    run = ActiveLearningRun(cfg, store, manifest, index, model_factory, BrightLoss(cfg.paths.bright_root), device,
+                            environment(args.repo, manifest.sha256))
+    frame = run.run(arms, args.round0_only)
+    print(frame[frame.run_id == cfg.run_id].to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

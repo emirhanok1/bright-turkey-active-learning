@@ -1,0 +1,60 @@
+"""Run records: environment, per-round result files and experiments.csv (ROADMAP section 8, protocol section 10)."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+import torch
+
+from .models import BRIGHT_COMMIT
+
+EXPERIMENT_COLUMNS = (
+    "run_id", "experiment", "arm", "seed", "round", "n_labelled", "train_samples", "epochs", "rho", "background",
+    "aggregation", "config_hash", "git_commit", "git_dirty", "manifest_sha256", "bright_commit", "torch", "gpu",
+    "status", "recall_destroyed", "precision_destroyed", "f1_destroyed", "recall_damaged", "recall_intact",
+    "macro_f1", "miou_test", "destroyed_in_labelled", "query_size", "query_destroyed", "train_seconds",
+    "eval_seconds")
+
+
+def git_state(repo: str | Path) -> tuple[str, bool]:
+    """(commit, has uncommitted changes); ("unknown", False) outside a git checkout."""
+    try:
+        commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True,
+                                    text=True, check=True).stdout.strip())
+        return commit, dirty
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown", False
+
+
+def environment(repo: str | Path, manifest_sha256: str) -> dict:
+    commit, dirty = git_state(repo)
+    gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
+    return {"git_commit": commit, "git_dirty": dirty, "manifest_sha256": manifest_sha256,
+            "bright_commit": BRIGHT_COMMIT, "torch": torch.__version__, "gpu": gpu,
+            "python": sys.version.split()[0]}
+
+
+def write_json(path: Path, obj: dict) -> None:
+    """Atomic write: a reader never sees half a result file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(obj, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def rebuild_experiments(out: Path) -> pd.DataFrame:
+    """experiments.csv regenerated from every result file under out/, so resumed runs never duplicate rows."""
+    rows = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(out).glob("*/*/result_r*.json"))]
+    frame = pd.DataFrame(rows).reindex(columns=EXPERIMENT_COLUMNS)
+    if len(frame):
+        frame = frame.sort_values(["run_id", "arm", "round"], kind="stable")
+    tmp = Path(out) / "experiments.csv.tmp"
+    frame.to_csv(tmp, index=False)
+    os.replace(tmp, Path(out) / "experiments.csv")
+    return frame

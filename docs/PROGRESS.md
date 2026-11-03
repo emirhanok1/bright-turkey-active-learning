@@ -120,4 +120,12 @@
   - Turun örnek planı baştan üretiliyor.
   - Testler: Artırma, 12 kombinasyonun hepsinde BRIGHT'ın numpy işlemleriyle birebir aynı. Kesilip devam eden tur, kesintisiz turla sıfır toleransla aynı ağırlıkları veriyor.
   - S'nin 4'ün katına yuvarlanması protokole işlendi.
+- **3 Kas 2026:** P0 tek komutluk zincir yazıldı: yapılandırma (YAML), koşu kaydı, kaldığı yerden devam ve `python -m bright_al.run`.
+  - P1 kararlarının (E, ρ, arka plan, aktarım yöntemi) varsayılanı yok; yapılandırmada açıkça yazılmaları zorunlu.
+  - Testler:
+    - Sentetik veride üç kol, iki tur uçtan uca çalışıyor.
+    - Entropi kolunun 2. turunda ara kayıttan sonra öldürülen koşu, kaldığı batch'ten (3.) devam ediyor; sonuçlar ve son ağırlıklar kesintisiz koşuyla birebir aynı. `experiments.csv`'de yinelenen satır yok.
+    - Komut satırı gerçek BRIGHT U-Net'i ve kaybıyla çalıştı.
+    - Kasıtlı hatalar yakalandı.
+  - Kalan: Kaggle'da gerçek veriyle kısa deneme koşusu; kaynak olaylar ve Noto için veri setinin genişletilmesi.
 

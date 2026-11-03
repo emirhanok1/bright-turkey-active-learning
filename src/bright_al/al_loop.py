@@ -1,0 +1,153 @@
+"""Active-learning run of one seed: a shared round 0, then every arm round by round (protocol section 5).
+
+Every step is idempotent, so a killed run restarts where it stopped:
+  result file present -> round done;  round state present -> only evaluation left;
+  labelled set present -> selection done;  partial state present -> training resumes mid-round.
+"""
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+
+from .aggregation import Aggregator
+from .buildings import BuildingIndex
+from .checkpoint import load_state, save_state
+from .config import RunConfig
+from .evaluate import BUILDING_COLUMNS, evaluate
+from .pool_pass import pool_pass
+from .runlog import rebuild_experiments, write_json
+from .sampling import make_plan, plan_rng
+from .selection import initial_set, select
+from .splits import POOL, TEST, SplitManifest
+from .tiles import TileStore
+from .training import LR, WEIGHT_DECAY, PlannedCrops, round_samples, train_on_plan
+
+SHARED = "shared"   # round 0 belongs to every arm of the seed
+
+
+class ActiveLearningRun:
+    def __init__(self, cfg: RunConfig, store: TileStore, manifest: SplitManifest, index: BuildingIndex,
+                 model_factory: Callable[[], torch.nn.Module], loss_fn, device: torch.device, env: dict,
+                 after_batch: Callable[[str, int, int], None] | None = None):
+        self.cfg, self.store, self.manifest, self.index = cfg, store, manifest, index
+        self.model_factory, self.loss_fn, self.device, self.env = model_factory, loss_fn, device, env
+        self.after_batch = after_batch            # test hook: (arm, round, batches done)
+        self.dir = Path(cfg.paths.out) / cfg.run_id
+        self.pool_ids = index.ids(POOL)
+        self.budgets = cfg.budgets(len(self.pool_ids))
+        self.aggregator = Aggregator(cfg.aggregation, cfg.class_weights)
+        self.source_tiles = (Path(cfg.paths.source_tiles).read_text(encoding="utf-8").split()
+                             if cfg.rho > 0 else [])
+        self._np_rng = np.random.default_rng(0)   # unused by the loop; kept in checkpoints for completeness
+
+    # ---- files -------------------------------------------------------------------------------------------
+    def _file(self, arm: str, kind: str, r: int, ext: str) -> Path:
+        return self.dir / arm / f"{kind}_r{r}.{ext}"
+
+    def run(self, arms: list[str] | None = None, round0_only: bool = False) -> pd.DataFrame:
+        write_json(self.dir / "config.json", {"config_hash": self.cfg.config_hash(), "budgets": self.budgets,
+                                              "n_pool": int(len(self.pool_ids)), **self.env})
+        self._round(SHARED, 0)
+        if not round0_only:
+            for arm in arms or list(self.cfg.arms):
+                for r in range(1, len(self.budgets)):
+                    self._round(arm, r)
+        return rebuild_experiments(self.dir.parent)
+
+    # ---- one round ---------------------------------------------------------------------------------------
+    def _round(self, arm: str, r: int) -> None:
+        if self._file(arm, "result", r, "json").exists():
+            return
+        model, opt, scaler = self._fresh()
+        state, partial = self._file(arm, "state", r, "pt"), self._file(arm, "partial", r, "pt")
+        prev_arm = SHARED if r == 1 else arm
+        labelled_prev = np.load(self._file(prev_arm, "labelled", r - 1, "npy")) if r else np.empty(0, np.int64)
+        train_stats = {"seconds": 0.0}
+        if state.exists():                                         # trained; evaluation was interrupted
+            load_state(state, model, opt, scaler, self._np_rng)
+        else:
+            if r and not partial.exists():                         # weights for selection and the warm start
+                load_state(self._file(prev_arm, "state", r - 1, "pt"), model, opt, scaler, self._np_rng)
+            labelled = self._labelled(arm, r, model, labelled_prev)
+            train_stats = self._train(arm, r, labelled, model, opt, scaler, partial)
+            save_state(state, model, opt, scaler, train_stats["total_batches"], self._np_rng, {"arm": arm, "round": r})
+            partial.unlink(missing_ok=True)
+        self._evaluate(arm, r, model, labelled_prev, train_stats["seconds"])
+        if arm != SHARED and r >= 2:                               # keep only the latest round state per arm
+            self._file(arm, "state", r - 1, "pt").unlink(missing_ok=True)
+
+    def _fresh(self):
+        model = self.model_factory().to(self.device)
+        opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
+        return model, opt, torch.amp.GradScaler(self.device.type, enabled=self.cfg.amp_train)
+
+    def _labelled(self, arm: str, r: int, model, labelled_prev: np.ndarray) -> np.ndarray:
+        path = self._file(arm, "labelled", r, "npy")
+        if not path.exists():
+            if r == 0:
+                labelled = initial_set(self.pool_ids, self.budgets[0], self.cfg.seed)
+            else:
+                scores = None if arm == "random" else pool_pass(
+                    model, self.store, self.index, self.device, features=arm == "kcenter",
+                    amp=self.cfg.amp_pool, workers=self.cfg.workers)
+                query = select(arm, scores, self.pool_ids, labelled_prev, self.budgets[r] - self.budgets[r - 1],
+                               self.cfg.seed, r, self.device)
+                labelled = np.concatenate([labelled_prev, query])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            np.save(path, labelled.astype(np.int64))
+        return np.load(path)
+
+    def _train(self, arm: str, r: int, labelled: np.ndarray, model, opt, scaler, partial: Path) -> dict:
+        cfg = self.cfg
+        rows = self.index.frame.loc[labelled]
+        n_samples = round_samples(len(labelled), cfg.epochs, cfg.cap, cfg.batch)
+        plan = make_plan(rows, n_samples, plan_rng(cfg.train_seed, r), source_tiles=self.source_tiles,
+                         rho=cfg.rho, crop=cfg.crop, tile_size=cfg.tile_size)
+        opened = rows.groupby("tile").ann_id.apply(frozenset).to_dict()
+        dataset = PlannedCrops(self.store, plan, opened, cfg.background, cfg.crop)
+        total = n_samples // cfg.batch
+        start = 0
+        if partial.exists():
+            start, extra = load_state(partial, model, opt, scaler, self._np_rng)
+            if extra != {"arm": arm, "round": r}:
+                raise RuntimeError(f"{partial} belongs to {extra}")
+        else:
+            torch.manual_seed(int(np.random.SeedSequence([cfg.train_seed, r]).generate_state(1)[0]))
+
+        def on_batch(done: int, _loss: float) -> None:
+            if done % cfg.checkpoint_every == 0 and done < total:
+                save_state(partial, model, opt, scaler, done, self._np_rng, {"arm": arm, "round": r})
+            if self.after_batch is not None:
+                self.after_batch(arm, r, done)
+
+        stats = train_on_plan(model, self.loss_fn, opt, scaler, dataset, self.device, amp=cfg.amp_train,
+                              batch=cfg.batch, start_batch=start, workers=cfg.workers, on_batch=on_batch)
+        return {**stats, "total_batches": total, "n_samples": n_samples}
+
+    def _evaluate(self, arm: str, r: int, model, labelled_prev: np.ndarray, train_seconds: float) -> None:
+        cfg = self.cfg
+        labelled = np.load(self._file(arm, "labelled", r, "npy"))
+        t0 = time.perf_counter()
+        res = evaluate(model, self.store, self.manifest.tiles(TEST), self.manifest, self.device,
+                       amp=cfg.amp_eval, workers=cfg.workers, log_every=0)
+        pd.DataFrame([b for b in res.buildings if b[3] == TEST], columns=BUILDING_COLUMNS).to_csv(
+            self._file(arm, "test_buildings", r, "csv"), index=False)
+        metrics = res.building_metrics(TEST, self.aggregator)
+        labels = self.index.frame["label"].to_numpy()
+        query = labelled[len(labelled_prev):] if r else np.empty(0, np.int64)
+        write_json(self._file(arm, "result", r, "json"), {
+            "run_id": cfg.run_id, "experiment": cfg.experiment, "arm": arm, "seed": cfg.seed, "round": r,
+            "n_labelled": int(len(labelled)), "train_samples": round_samples(len(labelled), cfg.epochs, cfg.cap, cfg.batch),
+            "epochs": cfg.epochs, "rho": cfg.rho, "background": cfg.background, "aggregation": cfg.aggregation,
+            "config_hash": cfg.config_hash(), **{k: self.env.get(k) for k in
+                                                ("git_commit", "git_dirty", "manifest_sha256", "bright_commit", "torch", "gpu")},
+            "status": "done", **metrics,
+            "miou_test": float(res.pixel_by_split[TEST].miou()) if TEST in res.pixel_by_split else None,
+            "destroyed_in_labelled": int((labels[labelled] == 3).sum()), "query_size": int(len(query)),
+            "query_destroyed": int((labels[query] == 3).sum()), "train_seconds": round(float(train_seconds), 1),
+            "eval_seconds": round(time.perf_counter() - t0, 1)})

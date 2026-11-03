@@ -1,0 +1,94 @@
+"""Run configuration (one YAML file per run). P1 decisions have no defaults, so they must be written explicitly."""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+
+import yaml
+
+from .aggregation import METHODS, Aggregator
+from .masks import BACKGROUND_MODES
+from .selection import ARMS
+
+
+@dataclass(frozen=True)
+class Paths:
+    data: str                      # BRIGHT layout: pre-event/, post-event/, target/, target_instance_level/
+    bright_root: str               # BRIGHT checkout at models.BRIGHT_COMMIT
+    manifest: str                  # splits/split_manifest.csv (its .sha256 next to it)
+    init_checkpoint: str           # zero-shot model of the target event
+    out: str                       # runs are written to out/<run_id>/
+    source_tiles: str | None = None  # text file, one source-event tile id per line (rho > 0)
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    experiment: str
+    seed: int                      # query seed s; training seed = 100 + s
+    arms: tuple[str, ...]
+    epochs: int                    # E (P1)
+    rho: float                     # share of source-event samples (P1)
+    background: str                # "include" | "ignore" (P1)
+    aggregation: str               # "mean" | "majority" | "weighted" (P1)
+    paths: Paths
+    arch: str = "damageformer"
+    class_weights: tuple[float, float, float] | None = None
+    budgets_pct: tuple[float, ...] = (1, 2, 3, 4, 5)
+    cap: int = 20_000
+    batch: int = 4
+    crop: int = 640
+    tile_size: int = 1024
+    amp_train: bool = True
+    amp_pool: bool = True
+    amp_eval: bool = False
+    workers: int = 2
+    checkpoint_every: int = 500    # batches between mid-round checkpoints
+    run_id: str = field(default="")
+
+    def __post_init__(self):
+        bad = [a for a in self.arms if a not in ARMS]
+        if bad or not self.arms:
+            raise ValueError(f"arms must be a non-empty subset of {ARMS}, got {self.arms}")
+        if self.background not in BACKGROUND_MODES or self.aggregation not in METHODS:
+            raise ValueError("unknown background or aggregation")
+        Aggregator(self.aggregation, self.class_weights)  # validates the weights / method pairing
+        if list(self.budgets_pct) != sorted(set(self.budgets_pct)) or len(self.budgets_pct) < 2:
+            raise ValueError("budgets_pct must be strictly increasing, at least two values")
+        if not 0 <= self.rho <= 1 or (self.rho > 0 and not self.paths.source_tiles):
+            raise ValueError("rho must be in [0, 1]; rho > 0 needs paths.source_tiles")
+        if self.epochs < 1 or self.batch < 1 or self.crop > self.tile_size:
+            raise ValueError("invalid epochs, batch or crop")
+        if not self.run_id:
+            object.__setattr__(self, "run_id", f"{self.experiment}_s{self.seed}")
+
+    @property
+    def train_seed(self) -> int:
+        return 100 + self.seed
+
+    def budgets(self, n_pool: int) -> list[int]:
+        """Labelled buildings after each round: round(k / 100 * N_P)."""
+        return [round(k / 100 * n_pool) for k in self.budgets_pct]
+
+    def config_hash(self) -> str:
+        """SHA-256 over the settings that change results (not paths, workers or the run id)."""
+        d = {k: v for k, v in asdict(self).items() if k not in ("paths", "workers", "run_id", "checkpoint_every")}
+        return hashlib.sha256(json.dumps(d, sort_keys=True, default=list).encode()).hexdigest()
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "RunConfig":
+        known = {f.name for f in fields(cls)}
+        unknown = set(d) - known
+        if unknown:
+            raise ValueError(f"unknown config keys: {sorted(unknown)}")
+        d = dict(d)
+        d["paths"] = Paths(**d["paths"])
+        for key in ("arms", "budgets_pct", "class_weights"):
+            if d.get(key) is not None:
+                d[key] = tuple(d[key])
+        return cls(**d)
+
+    @classmethod
+    def load(cls, path: str | Path) -> "RunConfig":
+        return cls.from_dict(yaml.safe_load(Path(path).read_text(encoding="utf-8")))

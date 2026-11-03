@@ -95,7 +95,8 @@ class BuildingConfusion:
         names = ("intact", "damaged", "destroyed")
         out = {f"{m}_{n}": float(v) for m, values in (("recall", self.recall()), ("precision", self.precision()),
                                                      ("f1", self.f1())) for n, v in zip(names, values)}
-        out["macro_f1"] = float(np.nanmean(self.f1()))
+        f1 = self.f1()
+        out["macro_f1"] = float(np.nanmean(f1)) if np.isfinite(f1).any() else float("nan")  # all undefined
         out["n_buildings"] = int(self.matrix.sum())
         out["confusion"] = self.matrix.tolist()
         return out
