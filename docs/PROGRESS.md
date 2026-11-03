@@ -164,3 +164,12 @@
   - Olay başına karo ve bina etiketi sayıları `sources.py`'deki beklenen değerlerle birebir aynı; bozuk karo yok.
   - Boyut 11,8 GB (açılmış hâli). Notebook metnindeki "yaklaşık 7 GB" yanlıştı: indirilen zip'lerin boyutuydu ve 2,3 GB'lık piksel etiketlerini saymıyordu. Metin düzeltildi.
   - Kalan: Output sekmesinden `bright-v24-sources` veri setinin oluşturulması (Emirhan).
+- **4 Kas 2026:** **P0 bitti, Emirhan onayladı.** Aynı onayla verilen kararlar (gerekçe: GPU, projeden kısma gerekçesi olmayacak):
+  - Üst sınır ve RQ3'ün bütün havuz koşulları 1 yerine 3 epoch; üst sınır 3. epoch sonundaki model, ara epoch sonuçları yalnız kayıt.
+  - Noto'daki bütün P1 kararları 2 yerine 3 tohum.
+  - Kayıpta sınıf ağırlığı P1'e beşinci ayar olarak eklendi: yok (varsayılan) / ters karekök sıklık. Ağırlıklar kaynak karoların piksel sayımından (`splits/source_pixel_counts.json`): (0,750; 2,738; 10,661; 6,644).
+  - Hata analizi P3'e eklendi. ROADMAP'teki koşu durumu metni koda uyduruldu (durum tur dosyalarından çıkıyor).
+  - GPU tahmini: asgari 118,9, bütün plan 374,0 kota saati (önce 75,1 ve 277,5). Bütün plan yalnız Kaggle kotasıyla 12,5 hafta. Form (1.2, Yöntem, 3.1) ve F4 belgesi güncellendi; tam taslak ve TYBS metinleri yeniden üretildi.
+  - Kod: yapılandırmaya zorunlu `loss_class_weights` alanı, `BrightLoss` sınıf ağırlıkları, `scripts/count_source_pixels.py`. Kasıtlı hata testlerde yakalandı; 99 test geçiyor.
+- **4 Kas 2026:** `bright-v24-sources` Kaggle veri seti doğrulandı (Kaggle CLI ile dosya listesinden): 8.565 dosya, 11,79 GB. Dört klasörde olay bazında sayılar beklenenle aynı; bina etiketli karolar `splits/source_tiles.txt` ile birebir aynı.
+  - Kaggle CLI 2.2.5 ayrı bir sanal ortama kuruldu (`C:/Users/Monster/tools/kaggle-cli`); ana Python'ın paket listesi değişmedi. Token'ı Emirhan koydu.
