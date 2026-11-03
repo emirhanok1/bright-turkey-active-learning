@@ -7,8 +7,8 @@
 | F2 Hesaplama pilotu | Bitti (onaylandı) | 2–3 Kas | Makale birebir yeniden üretildi; süreler ve kota ölçüldü (`compute_pilot.md`) |
 | F3 Deney protokolü | Bitti (onaylandı) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
 | F4 Proje yönetimi | Bitti (onaylandı) | 3 Kas | `project_management.md`. Kurumda altyapı yok; yeni proje çıktısı yüksek lisans tez önerisi |
-| F5 Form metinleri | Devam ediyor | 3 Kas – | Bütün bölümler yazıldı. Özet hariç hepsi onaylandı; tam taslak Word belgesi hazır (`basvuru/`, repo dışında) |
-| F6 Revizyon ve kalite kontrolü | Bekliyor | 6–8 Kas | Kaynak doğrulama tablosu danışmana |
+| F5 Form metinleri | Bitti (onaylandı) | 3 Kas | Bütün bölümler ve özet onaylandı; tam taslak `basvuru/2209-A_taslak_tam.docx` (repo dışında) |
+| F6 Revizyon ve kalite kontrolü | Devam ediyor | 3 Kas – | Kaynak doğrulama tablosu hazır; hakem okuması düzeltmeleri işlendi. Kalan: U2AL'a 9 Kasım civarında yeniden bakmak, danışman kararı |
 | F7 TYBS | Bekliyor | 9–10 Kas | Son gün 11 Kas 17:30 (danışman onayı dahil) |
 | F8 E-imza | Bekliyor | 16–23 Kas | |
 
@@ -89,3 +89,13 @@
   - 5. bölüme bölme haritasının Türkçe kopyası eklendi. Harita repodaki koddan yeniden üretildi; bölme, manifestle karo karo aynı.
   - Özet 329 kelime, onay bekliyor.
   - 16 atıf ile 16 kaynak birebir eşleşiyor.
+- **3 Kas 2026:** F5 onaylandı. F6 başladı:
+  - Kaynakçadaki 12 DOI doi.org'da çözülüyor; 4 bağlantı çalışıyor.
+  - Kaynak doğrulama tablosu hazırlandı (16 kaynak). Tablodaki 21 alıntının hepsi tam metinlerde betikle bulundu.
+  - U2AL için yayımlanmış bir sürüm bulunamadı; BRIGHT üzerinde aktif öğrenme yapan çalışmaya rastlanmadı.
+  - Hakem gözüyle okumadan çıkan beş düzeltme onaylandı ve işlendi:
+    - 1.1'e kapsam ve sınırlar paragrafı eklendi.
+    - Yöntem'deki "etiketsiz pikseller" yanlışı düzeltildi; doğrusu arka plan pikselleri.
+    - 1.2 ve 3.1'de aynı kavram için terim birliği sağlandı.
+    - Özette ayar seçiminin yeri netleştirildi.
+    - Yöntem'e strateji seçiminin gerekçesi eklendi.
