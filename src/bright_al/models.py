@@ -13,6 +13,8 @@ BRIGHT_REPO = "https://github.com/ChenHongruixuan/BRIGHT.git"
 BRIGHT_COMMIT = "59269142f3a3550320513e362692732f46486985"
 N_CLASSES = 4
 IGNORE = 255
+FEATURE_LAYER = "fusion_layer_3"   # DamageFormer: last block before the damage classifier clf_2
+FEATURE_CHANNELS, FEATURE_STRIDE = 256, 4
 
 
 def _load_module(path: Path, name: str) -> ModuleType:
@@ -62,6 +64,21 @@ BUILDERS = {"damageformer": _damageformer, "unet": _unet}
 
 def build(arch: str, bright_root: str | Path) -> DamageNet:
     return BUILDERS[arch](Path(bright_root) / "bda_benchmark" / "model")
+
+
+class FeatureTap:
+    """Context manager that keeps the output of one named submodule of model.net during forward passes."""
+
+    def __init__(self, model: DamageNet, layer: str = FEATURE_LAYER):
+        self.module = getattr(model.net, layer)
+        self.output: torch.Tensor | None = None
+
+    def __enter__(self) -> "FeatureTap":
+        self._handle = self.module.register_forward_hook(lambda _m, _i, out: setattr(self, "output", out))
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._handle.remove()
 
 
 def load_checkpoint(model: DamageNet, path: str | Path) -> None:

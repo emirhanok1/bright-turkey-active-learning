@@ -111,4 +111,8 @@
   - İstatistik modülü yazıldı: eşleştirilmiş blok bootstrap, Bonferroni düzeltmeli H1, −3 puan paylı H3, 2×2 üst bloklar. Gerçek test bölmesinde protokoldeki sayılar çıktı: 34/23 blok, 27/18 üst blok, tek üst blokta en fazla %21,6 yıkılmış.
   - Seçim stratejileri yazıldı: rastgele, entropi, açgözlü k-merkez, hibrit. k-merkez elle hesaplanmış örnekle ve saf bir referans uygulamayla aynı sonucu veriyor. Gerçek boyutta CPU'da 17,7 sn sürüyor.
   - Her adımda kasıtlı hatalar testlere yakalatıldı.
+- **3 Kas 2026:** P0 havuz geçişi yazıldı: bina başına ortalama entropi ve k-merkez özelliği. Özellik, ayak izinin 4×4 havuzlamayla ağırlıklı ortalaması, L2 normalize.
+  - Yerel Python'a torchvision 0.27.0+cpu kuruldu (Emirhan onayıyla; torch'a dokunulmadı).
+  - Gerçek DamageFormer mimarisi yerelde çalıştırıldı: `fusion_layer_3` çıktısı 256 kanal ve 1/4 çözünürlük. F3'ten beri açık olan varsayım doğrulandı. Çalışma sırasında da her karoda kontrol ediliyor.
+  - Hücre ağırlıkları PyTorch'un `avg_pool2d` sonucuyla, bina özelliği kaba kuvvet hesabıyla aynı. Kasıtlı hata testlere yakalatıldı.
 

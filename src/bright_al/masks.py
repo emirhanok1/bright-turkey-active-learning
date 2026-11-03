@@ -32,6 +32,7 @@ class TileFootprints:
         self.tile_id, self.height, self.width = labels.tile_id, labels.height, labels.width
         self.footprints = tuple(Footprint(b.ann_id, b.label, *rasterize(b.polygon, labels.width, labels.height))
                                 for b in labels.buildings)
+        self.by_id = {f.ann_id: f for f in self.footprints}
 
 
 def training_target(tile: TileFootprints, opened: Collection[int], background: str = "include") -> np.ndarray:
