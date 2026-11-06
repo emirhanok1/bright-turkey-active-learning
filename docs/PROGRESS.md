@@ -196,3 +196,7 @@
   - İlk denemede iki süreç yerelde erişim ihlaliyle düştü. Ölçüldü: DamageFormer CPU'da 640 piksel kırpıntıyla süreç başına 11–16 GB RAM kullanıyor; sebep kodun kendisi değil, testin bu bilgisayarın belleğini aşmasıydı. Test küçültüldü.
   - Protokole eklendi: arka planı yok sayma yalnız hedef olay karolarına uygulanır, kaynak karolar tam etiketli kalır (sonuçlar görülmeden).
   - Kasıtlı hatalar yakalandı; gerçek alt süreç testi art arda 6 kez geçti.
+- **6 Kas 2026:** Emirhan iki öneriyi onayladı:
+  - Aktarım kararı, ızgarada seçilen ayarın 3 tohumunun test tahminlerinde yeniden sınanacak (makro F1, 1 puan kuralı, ek GPU yok). Kural sonuçlardan önce protokole yazıldı. Izgara notebook'ları sonunda `aggregation_table.csv` üretiyor.
+  - Forma (Yöntem, ön çalışma) Noto bulgusu eklendi: DamageFormer %36,37 ve U-Net %31,02 birebir yeniden üretildi; Noto'yu görmemiş DamageFormer 788 yıkılmış binanın hiçbirini "yıkılmış" sınıflandırmadı. Aktarım cümlesi de buna göre değişti. Kaynak doğrulama tablosuna Tablo 10'un Noto satırı eklendi. Tam taslak, kaynak tablosu ve TYBS metinleri yeniden üretildi.
+  - Durum: ARBİS kaydı ve TYBS girişi henüz yapılmadı; taslak danışmana gönderilmedi.

@@ -133,3 +133,32 @@ def test_zero_shot_test_scores_only_test_buildings(tmp_path):
         make_tile(tmp_path, t)
     m = zero_shot_test(FixedModel(), TileStore(tmp_path), manifest(), torch.device("cpu"), Aggregator(), workers=0)
     assert m["n_buildings"] == 3 and m["recall_destroyed"] == 1.0    # T1 is the only test tile
+
+
+def saved_run(root, seed, truth_a=3, epochs=5, rho=0.0):
+    """A finished run's files: building A's mean says intact and its votes say destroyed; building B is intact for all."""
+    from bright_al.evaluate import BUILDING_COLUMNS
+    d = root / f"p1_E{epochs}_rho{rho:g}_s{seed}" / "random"
+    d.mkdir(parents=True)
+    (d / "result_r2.json").write_text(json.dumps({"run_id": d.parent.name, "seed": seed, "epochs": epochs, "rho": rho,
+                                                  "background": "include", "loss_weighted": False}))
+    rows = [("t", 1, truth_a, "test", 0.5, 0.2, 0.3, 1, 0, 9, 0.0), ("t", 2, 1, "test", 0.6, 0.2, 0.2, 9, 0, 1, 0.0)]
+    pd.DataFrame(rows, columns=BUILDING_COLUMNS).to_csv(d / "test_buildings_r2.csv", index=False)
+
+
+def test_aggregation_retest_on_saved_predictions(tmp_path):
+    from bright_al.noto import aggregation_table, retest_aggregation
+    for s in (0, 1, 2):
+        saved_run(tmp_path / "a", s)
+        saved_run(tmp_path / "b", s, truth_a=1)
+    saved_run(tmp_path / "a", 0, epochs=10)                          # another setting must not enter the mean
+    t = aggregation_table(tmp_path / "a", WEIGHTS)
+    assert len(t) == 4 and t.loc[t.epochs == 5, "majority"].tolist() == [1.0, 1.0, 1.0]
+    assert t.loc[t.epochs == 5, "mean"].tolist() == pytest.approx([1 / 3] * 3)
+    assert t.loc[t.epochs == 5, "recall_mean"].tolist() == [0.0] * 3 and t.loc[t.epochs == 5, "recall_majority"].tolist() == [1.0] * 3
+    r = retest_aggregation(t, epochs=5, rho=0.0)
+    assert r["decision"] == "majority" and r["macro_f1"]["mean"] == pytest.approx(1 / 3)
+    other = retest_aggregation(aggregation_table(tmp_path / "b", WEIGHTS), epochs=5, rho=0.0)
+    assert other["decision"] == "mean"                               # the default stays when it is not beaten by a point
+    with pytest.raises(ValueError, match="seeds"):
+        retest_aggregation(t, epochs=10, rho=0.0)                     # one seed is not enough

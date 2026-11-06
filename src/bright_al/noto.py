@@ -153,3 +153,27 @@ def worsening(frame: pd.DataFrame, zero_shot: dict, **setting) -> list[dict]:
     by_round = sub.groupby("round")[["recall_destroyed", "macro_f1"]].mean()
     return [{"round": int(r), **{k: float(v) for k, v in row.items()}} for r, row in by_round.iterrows()
             if row.recall_destroyed < zero_shot["recall_destroyed"] or row.macro_f1 < zero_shot["macro_f1"]]
+
+
+def aggregation_table(runs_dir: str | Path, class_weights, round_: int = DECISION_ROUND) -> pd.DataFrame:
+    """Macro F1 and destroyed recall of every aggregation method, per finished run, from its saved test predictions."""
+    rows = []
+    for result in sorted(Path(runs_dir).glob(f"*/random/result_r{round_}.json")):
+        meta = json.loads(result.read_text(encoding="utf-8"))
+        preds = pd.read_csv(result.with_name(f"test_buildings_r{round_}.csv"))
+        scores = aggregation_scores(list(preds[list(BUILDING_COLUMNS)].itertuples(index=False, name=None)), class_weights)
+        rows.append({**{k: meta[k] for k in ("run_id", "seed", "epochs", "rho", "background", "loss_weighted")},
+                     **{m: s["macro_f1"] for m, s in scores.items()},
+                     **{f"recall_{m}": s["recall_destroyed"] for m, s in scores.items()}})
+    return pd.DataFrame(rows)
+
+
+def retest_aggregation(table: pd.DataFrame, seeds=PROXY_SEEDS, **setting) -> dict:
+    """The aggregation decision on a fine-tuned setting: seed-mean macro F1, same one-point rule as choose_aggregation."""
+    sub = table
+    for col, value in setting.items():
+        sub = sub[sub[col] == value]
+    if sorted(sub.seed) != sorted(seeds):
+        raise ValueError(f"need exactly seeds {tuple(seeds)} for {setting}, got {sorted(sub.seed)}")
+    macro_f1 = {m: float(sub[m].mean()) for m in METHODS}
+    return {"decision": choose_aggregation(macro_f1), "macro_f1": macro_f1}

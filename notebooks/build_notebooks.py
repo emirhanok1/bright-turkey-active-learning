@@ -291,14 +291,16 @@ Eğitim miktarı E ∈ {{2, 5, 10}} × kaynak karışımı ρ ∈ {{0; 0,5}}: 6 
 **Ne yapar:**
 - Önce eğitilmemiş modelin Noto testindeki bina sonuçlarını ölçer (kötüleşme kontrolünün çizgisi).
 - Sonra 6 koşuyu iki GPU'ya dağıtır. Biten koşunun model ağırlıkları silinir, sonuçlar ve bina tahminleri kalır.
-- Sonuçlar `/kaggle/working/p1_noto_grid_s{seed}/` altında: `runs/experiments.csv`, `zero_shot_test.json`, koşu günlükleri `logs/`.""",
+- Son olarak her koşunun test tahminlerinde üç aktarım yöntemini karşılaştırır (ek GPU yok).
+- Sonuçlar `/kaggle/working/p1_noto_grid_s{seed}/` altında: `runs/experiments.csv`, `aggregation_table.csv`, `zero_shot_test.json`, koşu günlükleri `logs/`.""",
         BOOTSTRAP.replace("__WORK__", f"/kaggle/working/p1_noto_grid_s{seed}"),
         """import torch, yaml
 from bright_al import pilot
 from bright_al.aggregation import Aggregator
 from bright_al.dataset import find_dataset
 from bright_al.models import build, load_checkpoint
-from bright_al.noto import EVENT, PROXY_EPOCHS, PROXY_RHOS, proxy_config, proxy_cost, zero_shot_test
+from bright_al.noto import (EVENT, PROXY_EPOCHS, PROXY_RHOS, aggregation_table, proxy_config, proxy_cost, vote_weights,
+                            zero_shot_test)
 from bright_al.run import load_index
 from bright_al.runlog import rebuild_experiments
 from bright_al.session import Job, run_jobs
@@ -340,7 +342,10 @@ print(json.dumps(status, indent=2), f"| wall {(time.time() - t0) / 3600:.2f} h")
 frame = rebuild_experiments(runs)                     # the runs have ended: complete and race-free
 print(frame[["run_id", "round", "n_labelled", "recall_destroyed", "macro_f1", "destroyed_in_labelled",
              "train_seconds"]].to_string(index=False))
-print("model states left:", sorted(p.relative_to(runs).as_posix() for p in runs.rglob("*.pt")))""".replace("__SEED__", str(seed)),
+print("model states left:", sorted(p.relative_to(runs).as_posix() for p in runs.rglob("*.pt")))
+table = aggregation_table(runs, vote_weights(ours / "splits" / "source_pixel_counts.json"))
+table.to_csv(WORK / "aggregation_table.csv", index=False)
+print(table.drop(columns=["background", "loss_weighted"]).round(4).to_string(index=False))""".replace("__SEED__", str(seed)),
     ]
 
 

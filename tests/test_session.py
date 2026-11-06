@@ -6,7 +6,7 @@ import torch
 import yaml
 
 from bright_al.models import build
-from bright_al.noto import proxy_config
+from bright_al.noto import aggregation_table, proxy_config
 from bright_al.runlog import rebuild_experiments
 from bright_al.session import Job, balance, run_jobs
 from conftest import BRIGHT_ROOT, make_tile, needs_bright
@@ -72,3 +72,5 @@ def test_two_real_cli_runs_share_one_output_folder(tmp_path, monkeypatch):
     frame = rebuild_experiments(runs)
     assert len(frame) == 6 and sorted(frame.rho.unique()) == [0.0, 0.5] and (frame.status == "done").all()
     assert not list(runs.rglob("*.pt")) and not list(runs.glob("*.tmp"))
+    table = aggregation_table(runs, (0.05, 0.69, 0.26))              # the notebook's last step, on real saved files
+    assert len(table) == 2 and sorted(table.rho) == [0.0, 0.5] and set(table.seed) == {0}
