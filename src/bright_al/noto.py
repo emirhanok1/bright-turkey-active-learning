@@ -157,15 +157,15 @@ def worsening(frame: pd.DataFrame, zero_shot: dict, **setting) -> list[dict]:
 
 def aggregation_table(runs_dir: str | Path, class_weights, round_: int = DECISION_ROUND) -> pd.DataFrame:
     """Macro F1 and destroyed recall of every aggregation method, per finished run, from its saved test predictions."""
+    keys = ("run_id", "seed", "epochs", "rho", "background", "loss_weighted")
     rows = []
     for result in sorted(Path(runs_dir).glob(f"*/random/result_r{round_}.json")):
         meta = json.loads(result.read_text(encoding="utf-8"))
         preds = pd.read_csv(result.with_name(f"test_buildings_r{round_}.csv"))
         scores = aggregation_scores(list(preds[list(BUILDING_COLUMNS)].itertuples(index=False, name=None)), class_weights)
-        rows.append({**{k: meta[k] for k in ("run_id", "seed", "epochs", "rho", "background", "loss_weighted")},
-                     **{m: s["macro_f1"] for m, s in scores.items()},
+        rows.append({**{k: meta[k] for k in keys}, **{m: s["macro_f1"] for m, s in scores.items()},
                      **{f"recall_{m}": s["recall_destroyed"] for m, s in scores.items()}})
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=[*keys, *METHODS, *(f"recall_{m}" for m in METHODS)])  # columns even if empty
 
 
 def retest_aggregation(table: pd.DataFrame, seeds=PROXY_SEEDS, **setting) -> dict:

@@ -146,6 +146,13 @@ def saved_run(root, seed, truth_a=3, epochs=5, rho=0.0):
     pd.DataFrame(rows, columns=BUILDING_COLUMNS).to_csv(d / "test_buildings_r2.csv", index=False)
 
 
+def test_aggregation_table_keeps_its_columns_when_no_run_finished(tmp_path):
+    from bright_al.noto import aggregation_table
+    t = aggregation_table(tmp_path, WEIGHTS)
+    assert t.empty and {"background", "loss_weighted", "mean", "recall_weighted"} <= set(t.columns)
+    assert t.drop(columns=["background", "loss_weighted"]).round(4).to_string(index=False)   # the notebook's last line
+
+
 def test_aggregation_retest_on_saved_predictions(tmp_path):
     from bright_al.noto import aggregation_table, retest_aggregation
     for s in (0, 1, 2):
