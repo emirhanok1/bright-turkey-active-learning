@@ -239,6 +239,8 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 - konfigürasyon hash'i, git commit'i, manifest SHA-256'sı, BRIGHT commit'i, torch sürümü, GPU
 - durum, yıkılmış recall ve diğer ölçütler
 
+**Eğitim tanısı (6 Kasım, s2'den itibaren):** Her tur `train_log_r{r}.json` (20 noktalı kayıp eğrisi) ve `labelled_buildings_r{r}.csv` yazılır; sonuç dosyasına etiketli binalardaki ölçütler (`labelled_*`) eklenir. Amaç underfitting ile overfitting'i ayırt etmektir. Bu kayıtlar seçim kurallarına girmez ve eğitimi değiştirmez.
+
 Kurallar ROADMAP Bölüm 8 ve P0'da.
 
 ## 11. Araştırma sorusu → deney → ölçüt → karar

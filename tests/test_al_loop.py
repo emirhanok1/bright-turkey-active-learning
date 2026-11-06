@@ -1,3 +1,4 @@
+import dataclasses
 import json
 
 import numpy as np
@@ -126,6 +127,63 @@ def test_killed_run_resumes_to_identical_results_and_weights(tmp_path):
         sb = torch.load(tmp_path / "b" / "t_s0" / arm / "state_r2.pt", weights_only=True)["model"]
         assert all(torch.equal(sa[k], sb[k]) for k in sa)
     assert not (tmp_path / "b" / "t_s0" / "entropy" / "partial_r2.pt").exists()
+
+
+def test_rounds_record_the_loss_curve_and_the_fit_on_exactly_the_labelled_buildings(tmp_path):
+    data = make_data(tmp_path / "data")
+    make_run(tmp_path / "data", tmp_path / "out", data).run()
+    arm_dir = tmp_path / "out" / "t_s0" / "entropy"
+    log = json.loads((arm_dir / "train_log_r2.json").read_text())
+    assert (log["start_batch"], log["batches"], log["finite"]) == (0, 7, True)      # 14 samples, batch 2
+    assert len(log["loss_curve"]) == 7 and np.mean(log["loss_curve"]) == pytest.approx(log["loss_mean"])
+    assert log["loss_curve"][-1] == pytest.approx(log["loss_last"])
+    assert (tmp_path / "out" / "t_s0" / SHARED / "train_log_r0.json").exists()
+
+    labelled = np.load(arm_dir / "labelled_r2.npy")
+    rows = data[2].frame.loc[labelled]
+    fit = pd.read_csv(arm_dir / "labelled_buildings_r2.csv")
+    assert set(zip(fit.tile, fit.ann_id)) == set(zip(rows.tile, rows.ann_id)) and len(fit) == len(labelled) == 7
+    assert list(fit.label.sort_values()) == list(rows.label.sort_values()) and set(fit.split) == {"pool"}
+
+    result = json.loads((arm_dir / "result_r2.json").read_text())
+    assert result["labelled_n_buildings"] == 7
+    pred = fit[["p_intact", "p_damaged", "p_destroyed"]].to_numpy().argmax(1) + 1
+    f1 = [2 * ((fit.label == c) & (pred == c)).sum() / ((fit.label == c).sum() + (pred == c).sum())
+          for c in (1, 2, 3) if (fit.label == c).any() or (pred == c).any()]          # a class absent from both is skipped
+    assert result["labelled_macro_f1"] == pytest.approx(np.mean(f1))                  # own recomputation
+    assert result["n_buildings"] == 6                                                 # the test metrics stay on the test tiles
+
+
+def test_measuring_the_fit_does_not_change_training_even_if_it_consumed_every_rng(tmp_path, monkeypatch):
+    data = make_data(tmp_path / "data")
+    make_run(tmp_path / "data", tmp_path / "a", data).run()
+
+    def noisy_fit(self, arm, r, model, labelled):
+        torch.rand(1000), np.random.rand(1000), self._np_rng.random(1000)
+        model.train()
+        return {}
+
+    with monkeypatch.context() as m:
+        m.setattr(ActiveLearningRun, "_labelled_fit", noisy_fit)
+        make_run(tmp_path / "data", tmp_path / "b", data).run()
+
+    def states(out, arm):
+        return torch.load(out / "t_s0" / arm / "state_r2.pt", weights_only=True)["model"]
+
+    for arm in ("random", "entropy", "kcenter"):
+        sa, sb = states(tmp_path / "a", arm), states(tmp_path / "b", arm)
+        assert all(torch.equal(sa[k], sb[k]) for k in sa)
+        pa = (tmp_path / "a" / "t_s0" / arm / "test_buildings_r2.csv").read_bytes()
+        assert pa == (tmp_path / "b" / "t_s0" / arm / "test_buildings_r2.csv").read_bytes()
+        assert list(np.load(tmp_path / "a" / "t_s0" / arm / "labelled_r2.npy")) == list(np.load(tmp_path / "b" / "t_s0" / arm / "labelled_r2.npy"))
+
+    # negative control: a real change of the training seed must be detected by the same comparison
+    store, manifest, index = data
+    other = dataclasses.replace(config(tmp_path / "data", tmp_path / "c"), seed=1, run_id="")
+    ActiveLearningRun(other, store, manifest, index, factory, ce, torch.device("cpu"), {"git_commit": "test"}).run()
+    sc = torch.load(tmp_path / "c" / "t_s1" / "random" / "state_r2.pt", weights_only=True)["model"]
+    sa = states(tmp_path / "a", "random")
+    assert not all(torch.equal(sa[k], sc[k]) for k in sa)
 
 
 def test_interrupted_evaluation_is_redone_from_the_round_state(tmp_path):

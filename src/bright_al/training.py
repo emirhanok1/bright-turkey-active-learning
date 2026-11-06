@@ -68,6 +68,11 @@ class PlannedCrops(Dataset):
         return augment(torch.from_numpy(pre), s), augment(torch.from_numpy(post), s), augment(tgt, s)
 
 
+def loss_curve(losses: list[float], points: int = 20) -> list[float]:
+    """Mean loss of equal consecutive segments of the batches, oldest first."""
+    return [float(np.mean(s)) for s in np.array_split(losses, min(points, len(losses)))] if losses else []
+
+
 def train_on_plan(model, loss_fn, optimizer, scaler, dataset: PlannedCrops, device: torch.device, *,
                   amp: bool, batch: int = BATCH, start_batch: int = 0, workers: int = 2,
                   on_batch: Callable[[int, float], None] | None = None) -> dict:
@@ -95,4 +100,4 @@ def train_on_plan(model, loss_fn, optimizer, scaler, dataset: PlannedCrops, devi
         raise RuntimeError(f"ran {done} of {n_batches} batches")
     return {"batches": done - start_batch, "loss_mean": float(np.mean(losses)) if losses else None,
             "loss_last": losses[-1] if losses else None, "finite": bool(np.isfinite(losses).all()),
-            "seconds": round(time.perf_counter() - t0, 1)}
+            "loss_curve": loss_curve(losses), "seconds": round(time.perf_counter() - t0, 1)}

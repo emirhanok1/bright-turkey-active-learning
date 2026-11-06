@@ -18,7 +18,8 @@ EXPERIMENT_COLUMNS = (
     "aggregation", "loss_weighted", "config_hash", "git_commit", "git_dirty", "manifest_sha256", "bright_commit", "torch", "gpu",
     "status", "recall_destroyed", "precision_destroyed", "f1_destroyed", "recall_damaged", "recall_intact",
     "macro_f1", "miou_test", "destroyed_in_labelled", "query_size", "query_destroyed", "select_seconds",
-    "train_seconds", "eval_seconds")
+    "train_seconds", "eval_seconds", "labelled_recall_destroyed", "labelled_recall_damaged", "labelled_macro_f1",
+    "labelled_eval_seconds")
 
 
 def git_state(repo: str | Path) -> tuple[str, bool]:

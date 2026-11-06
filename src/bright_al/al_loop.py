@@ -28,6 +28,7 @@ from .tiles import TileStore
 from .training import LR, WEIGHT_DECAY, PlannedCrops, round_samples, train_on_plan
 
 SHARED = "shared"   # round 0 belongs to every arm of the seed
+FIT_KEYS = ("recall_intact", "recall_damaged", "recall_destroyed", "macro_f1", "n_buildings")
 
 
 class ActiveLearningRun:
@@ -143,7 +144,22 @@ class ActiveLearningRun:
 
         stats = train_on_plan(model, self.loss_fn, opt, scaler, dataset, self.device, amp=cfg.amp_train,
                               batch=cfg.batch, start_batch=start, workers=cfg.workers, on_batch=on_batch)
+        # a resumed round logs only the batches after start_batch
+        write_json(self._file(arm, "train_log", r, "json"),
+                   {"start_batch": start, **{k: stats[k] for k in ("batches", "loss_mean", "loss_last", "finite", "loss_curve")}})
         return {**stats, "total_batches": total, "n_samples": n_samples}
+
+    def _labelled_fit(self, arm: str, r: int, model, labelled: np.ndarray) -> dict:
+        """Under/overfitting check: the test metrics on the labelled buildings (whole tiles, no augmentation). Decides nothing."""
+        t0 = time.perf_counter()
+        rows = self.index.frame.loc[labelled]
+        opened = set(zip(rows.tile.tolist(), rows.ann_id.tolist()))
+        res = evaluate(model, self.store, sorted(set(rows.tile)), self.manifest, self.device,
+                       amp=self.cfg.amp_eval, workers=self.cfg.workers, log_every=0)
+        res.buildings = [b for b in res.buildings if (b[0], b[1]) in opened]
+        pd.DataFrame(res.buildings, columns=BUILDING_COLUMNS).to_csv(self._file(arm, "labelled_buildings", r, "csv"), index=False)
+        fit = res.building_metrics(POOL, self.aggregator)
+        return {**{f"labelled_{k}": fit[k] for k in FIT_KEYS}, "labelled_eval_seconds": round(time.perf_counter() - t0, 1)}
 
     def _evaluate(self, arm: str, r: int, model, labelled_prev: np.ndarray, train_seconds: float,
                   select_seconds: float) -> None:
@@ -157,6 +173,8 @@ class ActiveLearningRun:
         metrics = res.building_metrics(TEST, self.aggregator)
         labels = self.index.frame["label"].to_numpy()
         query = labelled[len(labelled_prev):] if r else np.empty(0, np.int64)
+        eval_seconds = round(time.perf_counter() - t0, 1)
+        fit = self._labelled_fit(arm, r, model, labelled)
         write_json(self._file(arm, "result", r, "json"), {
             "run_id": cfg.run_id, "experiment": cfg.experiment, "arm": arm, "seed": cfg.seed, "round": r,
             "n_labelled": int(len(labelled)), "train_samples": round_samples(len(labelled), cfg.epochs, cfg.cap, cfg.batch),
@@ -169,4 +187,4 @@ class ActiveLearningRun:
             "destroyed_in_labelled": int((labels[labelled] == 3).sum()), "query_size": int(len(query)),
             "query_destroyed": int((labels[query] == 3).sum()), "select_seconds": round(float(select_seconds), 1),
             "train_seconds": round(float(train_seconds), 1),
-            "eval_seconds": round(time.perf_counter() - t0, 1)})
+            "eval_seconds": eval_seconds, **fit})

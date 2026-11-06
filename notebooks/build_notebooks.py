@@ -286,7 +286,7 @@ Eğitim miktarı E ∈ {{2, 5, 10}} × kaynak karışımı ρ ∈ {{0; 0,5}}: 6 
 - Accelerator **GPU T4 x2**, **Internet açık**.
 - **Add Input** → Your Datasets → `bright-v24-turkey-noto` **ve** `bright-v24-sources` (ikisi de).
 - **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
-- **Save Version → Save & Run All (Commit)**. Tahmini süre 7–8 saat; 11 saatte kendiliğinden durur, çıktı kaybolmaz.
+- **Save Version → Save & Run All (Commit)**. Süre yaklaşık 6 saat (s0'da 5,79 saat ölçüldü); 11 saatte kendiliğinden durur, çıktı kaybolmaz.
 
 **Ne yapar:**
 - Önce eğitilmemiş modelin Noto testindeki bina sonuçlarını ölçer (kötüleşme kontrolünün çizgisi).
