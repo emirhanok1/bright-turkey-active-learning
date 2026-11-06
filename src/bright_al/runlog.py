@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -49,12 +50,22 @@ def write_json(path: Path, obj: dict) -> None:
 
 
 def rebuild_experiments(out: Path) -> pd.DataFrame:
-    """experiments.csv regenerated from every result file under out/, so resumed runs never duplicate rows."""
+    """experiments.csv regenerated from every result file under out/, so resumed runs never duplicate rows.
+
+    Result files are the source of truth. Concurrent runs can overwrite each other's summary with an older one, so a
+    session rebuilds it once after its runs end; a summary that cannot be written never stops a run.
+    """
     rows = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(out).glob("*/*/result_r*.json"))]
     frame = pd.DataFrame(rows).reindex(columns=EXPERIMENT_COLUMNS)
     if len(frame):
         frame = frame.sort_values(["run_id", "arm", "round"], kind="stable")
-    tmp = Path(out) / f"experiments.csv.{os.getpid()}.tmp"   # runs on two GPUs rebuild it concurrently
+    tmp = Path(out) / f"experiments.csv.{os.getpid()}.tmp"
     frame.to_csv(tmp, index=False)
-    os.replace(tmp, Path(out) / "experiments.csv")
+    for attempt in range(5):
+        try:
+            os.replace(tmp, Path(out) / "experiments.csv")
+            return frame
+        except PermissionError:                              # Windows: another run is replacing the same file
+            time.sleep(0.2 * (attempt + 1))
+    tmp.unlink(missing_ok=True)
     return frame

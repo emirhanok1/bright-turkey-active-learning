@@ -72,6 +72,7 @@ def run_jobs(jobs: Sequence[Job], gpus: Sequence[int], deadline_s: float, log_di
             del running[i]
             log(f"{stamp()} {status[job.name]}: {job.name}")
             if rc:
-                log("".join((log_dir / f"{job.name}.log").read_text(encoding="utf-8").splitlines(True)[-20:]))
+                tail = (log_dir / f"{job.name}.log").read_text(encoding="utf-8", errors="replace").splitlines(True)[-20:]
+                log("".join(tail))
             start(i)
     return status

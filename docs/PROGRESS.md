@@ -188,3 +188,11 @@
   - Her notebook önce eğitilmemiş modelin Noto testindeki bina sonuçlarını ölçer (kötüleşme kontrolü için).
   - Düzeltilen iki eşzamanlılık hatası: iki koşu aynı anda `experiments.csv`'yi ve bina indeksi önbelleğini yazınca çakışabiliyordu; geçici dosyalar artık süreç numarasıyla adlandırılıyor ve tek hamlede yerine taşınıyor.
   - Kontroller: karar kuralları elle hesaplanmış örneklerde (tam 2 puan sınırı dahil), kasıtlı hata yakalandı; notebook'un ana hücresi yerelde gerçek manifest ve gerçek DamageFormer ile çalıştırıldı (koşuları başlatan adım yerine yapılandırmaları doğrulayan sahte bir fonksiyonla). 115 test geçiyor.
+- **6 Kas 2026:** Izgara notebook'ları Kaggle'a verilmeden önce gerçek zincirle sınandı: gerçek oturum yürütücüsü, gerçek `bright_al.run` alt süreçleri, gerçek DamageFormer ve BRIGHT kaybı, ρ = 0 ve 0,5 yan yana (CPU, küçültülmüş sentetik karolar). Noto bina indeksi gerçek etiketlerle kuruldu: havuz 4.132 (3.411 / 163 / 558), test 2.072 (1.812 / 91 / 169); bölmeyle birebir aynı.
+  - Bulunan ve düzeltilen hatalar:
+    - İki koşu `experiments.csv`'yi aynı anda yazınca, eski listeyle üretilen özet yenisinin üstüne yazabiliyordu: Kaggle'da koşu düşmeden son tur eksik kalabilirdi. Windows'ta ayrıca koşu `PermissionError` ile düşüyordu. Özet artık koşuyu düşüremez; notebook koşular bitince özeti bir kez yeniden üretir. Karar bu özetten verilir.
+    - Oturum yürütücüsü, düşen işin günlüğünde UTF-8 dışı bayt olunca kendisi de düşüyordu; düzeltildi.
+  - Süre dolunca durdurulan gerçek bir koşu aynı komutla kaldığı yerden tamamlandı.
+  - İlk denemede iki süreç yerelde erişim ihlaliyle düştü. Ölçüldü: DamageFormer CPU'da 640 piksel kırpıntıyla süreç başına 11–16 GB RAM kullanıyor; sebep kodun kendisi değil, testin bu bilgisayarın belleğini aşmasıydı. Test küçültüldü.
+  - Protokole eklendi: arka planı yok sayma yalnız hedef olay karolarına uygulanır, kaynak karolar tam etiketli kalır (sonuçlar görülmeden).
+  - Kasıtlı hatalar yakalandı; gerçek alt süreç testi art arda 6 kez geçti.

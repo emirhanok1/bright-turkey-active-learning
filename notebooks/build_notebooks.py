@@ -293,13 +293,14 @@ Eğitim miktarı E ∈ {{2, 5, 10}} × kaynak karışımı ρ ∈ {{0; 0,5}}: 6 
 - Sonra 6 koşuyu iki GPU'ya dağıtır. Biten koşunun model ağırlıkları silinir, sonuçlar ve bina tahminleri kalır.
 - Sonuçlar `/kaggle/working/p1_noto_grid_s{seed}/` altında: `runs/experiments.csv`, `zero_shot_test.json`, koşu günlükleri `logs/`.""",
         BOOTSTRAP.replace("__WORK__", f"/kaggle/working/p1_noto_grid_s{seed}"),
-        """import pandas as pd, torch, yaml
+        """import torch, yaml
 from bright_al import pilot
 from bright_al.aggregation import Aggregator
 from bright_al.dataset import find_dataset
 from bright_al.models import build, load_checkpoint
 from bright_al.noto import EVENT, PROXY_EPOCHS, PROXY_RHOS, proxy_config, proxy_cost, zero_shot_test
 from bright_al.run import load_index
+from bright_al.runlog import rebuild_experiments
 from bright_al.session import Job, run_jobs
 from bright_al.sources import EXPECTED_TILES as SOURCE_EXPECTED
 from bright_al.splits import SplitManifest
@@ -336,7 +337,7 @@ for e in PROXY_EPOCHS:
 t0 = time.time()
 status = run_jobs(jobs, [0, 1], DEADLINE_H * 3600, WORK / "logs")
 print(json.dumps(status, indent=2), f"| wall {(time.time() - t0) / 3600:.2f} h")
-frame = pd.read_csv(runs / "experiments.csv")
+frame = rebuild_experiments(runs)                     # the runs have ended: complete and race-free
 print(frame[["run_id", "round", "n_labelled", "recall_destroyed", "macro_f1", "destroyed_in_labelled",
              "train_seconds"]].to_string(index=False))
 print("model states left:", sorted(p.relative_to(runs).as_posix() for p in runs.rglob("*.pt")))""".replace("__SEED__", str(seed)),
