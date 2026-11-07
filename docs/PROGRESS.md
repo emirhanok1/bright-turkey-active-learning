@@ -167,7 +167,7 @@
 - **4 Kas 2026:** **P0 bitti, Emirhan onayladı.** Aynı onayla verilen kararlar (gerekçe: GPU, projeden kısma gerekçesi olmayacak):
   - Üst sınır ve RQ3'ün bütün havuz koşulları 1 yerine 3 epoch; üst sınır 3. epoch sonundaki model, ara epoch sonuçları yalnız kayıt.
   - Noto'daki bütün P1 kararları 2 yerine 3 tohum.
-  - Kayıpta sınıf ağırlığı P1'e beşinci ayar olarak eklendi: yok (varsayılan) / ters karekök sıklık. Ağırlıklar kaynak karoların piksel sayımından (`splits/source_pixel_counts.json`): (0,750; 2,738; 10,661; 6,644).
+  - Kayıpta sınıf ağırlığı P1'e beşinci ayar olarak eklendi: yok (varsayılan) / ters karekök sıklık. Ağırlıklar kaynak karoların piksel sayımından (`splits/source_pixel_counts.json`): (0,750; 2,738; 10,660; 6,644).
   - Hata analizi P3'e eklendi. ROADMAP'teki koşu durumu metni koda uyduruldu (durum tur dosyalarından çıkıyor).
   - GPU tahmini: asgari 118,9, bütün plan 374,0 kota saati (önce 75,1 ve 277,5). Bütün plan yalnız Kaggle kotasıyla 12,5 hafta. Form (1.2, Yöntem, 3.1) ve F4 belgesi güncellendi; tam taslak ve TYBS metinleri yeniden üretildi.
   - Kod: yapılandırmaya zorunlu `loss_class_weights` alanı, `BrightLoss` sınıf ağırlıkları, `scripts/count_source_pixels.py`. Kasıtlı hata testlerde yakalandı; 99 test geçiyor.
@@ -229,3 +229,10 @@
   - **Dış kanıt raporu:** Kimlik numarası olan 22 kaynak gerçek kayda çıktı; asıl metninden okunan Sun, Russo, Macchiarulo, Earth-Adapter, Li ve BRIGHT Challenge'ın bakılan sayıları tutuyor. Eksikler: Earth-Adapter'da donmuş modelin uyarlama satırı (15,4, tam ince ayarla aynı) atlanmış; Russo'da AUROC verilmemiş; Sun'da F1 aralığı iki yerde farklı. Wang 2024, Hertel, Wang 2025, Bouchard ve Gapp okunamadı, diğer 14 kaynağın içeriğine bakılmadı; hiçbirine dayanılmıyor.
   - **Russo karşılaştırması:** Aynı depremde SAR ve bina sınırıyla AUROC rastgele bölmede 0,96, görülmemiş şehirde 0,55–0,81 (ortalama 0,67). Bizim görülmemiş bloklarda 0,57–0,68. Görev ve sensör aynı olmadığı için kaba bir karşılaştırma.
   - **Form:** 1.1'e 2026 BRIGHT yarışması cümlesi ve Chen vd. (2026) kaynağı eklendi (17 kaynak). Alıntı ham arXiv metninden, DOI DataCite ve doi.org'dan doğrulandı. Word ve TYBS dosyaları yeniden üretildi; yedekle karşılaştırıldı, form metninde yalnız bu cümle ve kaynak değişti.
+- **7 Kas 2026 (gece):** P1 arka plan koşusu bitti (`emirhan71/notebookde14b5ebfb`, 1,53 saat, commit `52ee848`, `outputs/p1_noto_background/`). 27 skor bağımsız olarak yeniden hesaplandı, sapma yok. Etiketli kümeler ızgaradakilerle ve donmuş testin kümeleriyle aynı (eşli karşılaştırma).
+  - **Karar (Emirhan onayladı): arka plan kayba dahil kalır.** Yıkılmış recall: dahil %13,41, yok say %10,65. Karo bootstrap'ı (yok say − dahil) −3,18, %95 [−8,46; −0,69]. AUC, sabit oranda recall ve mIoU (41,26 / 20,20) aynı yönde. Kötüleşme kontrolü temiz.
+  - **Tanı:** Makro F1 etiketli 88,63, açılmamış 62,36, test 34,08; ezber ve bölge farkı ikisi de var. Öğrenme oranı denemesinin koşulu sağlandı.
+  - **Eğitimsiz model:** Yıkılmış AUC 0,45, hasarlı 0,40, rastgeleden düşük. İlk 847 etiketle 0,64'e çıkıyor.
+  - **Etiket artınca sıralama artmıyor (dahil, 3 tohum):** AUC 0,64 → 0,62 → 0,64; recall %16,6 → %10,3 → %13,4; piksel mIoU 38,28 → 39,68 → 41,26. Noto'da ek etiketler büyük ölçüde aynı bloktan geliyor; Türkiye'de durum farklı olabilir.
+  - **Mahalle etkisi (yok say koşuları):** Açılmamış binalarda `noto_0202` içinde recall %76, AUC 0,91, karo içi AUC 0,86; diğer bloklarda (yaklaşık 25 yıkılmış) %16, 0,72, 0,75; testte %10,7, 0,60, 0,61. Model en çok etiketin yoğun olduğu mahallede başarılı. Hipotez: etiketlerin coğrafi çeşitliliği sayısından önemli olabilir. Kayıp ağırlığı koşuları aynı ölçümü "dahil" ayarında verecek.
+  - Sıradaki: donmuş özellik testi (`notebooks/p1_noto_frozen.ipynb`) ve kayıp ağırlığı (`notebooks/p1_noto_loss.ipynb`).

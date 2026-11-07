@@ -421,6 +421,71 @@ print(table.drop(columns=["loss_weighted"]).round(4).to_string(index=False))""",
 ]
 
 
+P1_NOTO_LOSS = [
+    """# P1 · Noto: kayıpta sınıf ağırlığı kararı
+
+Seçilen ayarlarla (E = 2, ρ = 0,5, arka plan kayba dahil, ağırlıklı oy) hasar CE kaybına sınıf ağırlığı eklenir: ters karekök sıklık, (arka plan, hasarsız, hasarlı, yıkılmış) = (0,750; 2,738; 10,660; 6,644). 3 koşu (tohum 0, 1, 2). Varsayılanın (ağırlıksız) sonuçları ızgaradan gelir, yeniden koşulmaz. Karar protokol Bölüm 4'teki 2 puan kuralıyla verilir.
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → Your Datasets → `bright-v24-turkey-noto` **ve** `bright-v24-sources` (ikisi de).
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**. Süre yaklaşık 1,5–2 saat (arka plan koşusu 1,53 saat sürdü); 11 saatte kendiliğinden durur, çıktı kaybolmaz.
+
+**Ne yapar:**
+- 3 koşuyu iki GPU'ya dağıtır. Biten koşunun model ağırlıkları silinir, sonuçlar ve bina tahminleri kalır.
+- Her koşu, etiketli karolardaki açılmış ve hiç açılmamış binaları ayrı ayrı ölçer; genelleme tanısı "kayba dahil" ayarında da görülür.
+- Sonuçlar `/kaggle/working/p1_noto_loss/` altında: `runs/experiments.csv`, `aggregation_table.csv`, koşu günlükleri `logs/`.""",
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/p1_noto_loss"),
+    """import torch, yaml
+from bright_al import pilot
+from bright_al.dataset import find_dataset
+from bright_al.models import inverse_sqrt_frequency_weights
+from bright_al.noto import EVENT, PROXY_SEEDS, aggregation_table, proxy_config, proxy_cost, vote_weights
+from bright_al.run import load_index
+from bright_al.runlog import rebuild_experiments
+from bright_al.session import Job, run_jobs
+from bright_al.sources import EXPECTED_TILES as SOURCE_EXPECTED
+from bright_al.splits import SplitManifest
+from bright_al.tiles import TileStore
+
+EPOCHS, RHO, BACKGROUND, AGGREGATION, DEADLINE_H = 2, 0.5, "include", "weighted", 11.0   # P1 decisions of 7 Nov
+assert torch.cuda.device_count() == 2, "select the GPU T4 x2 accelerator"
+data, sources, ours, runs = pilot.find_data_root(), find_dataset(dict(SOURCE_EXPECTED)), CODE / "ours", WORK / "runs"
+manifest = SplitManifest.load(ours / "splits" / "noto_split_manifest.csv")
+weights = vote_weights(ours / "splits" / "source_pixel_counts.json")
+counts = json.loads((ours / "splits" / "source_pixel_counts.json").read_text(encoding="utf-8"))["pixel_counts"]
+loss_weights = inverse_sqrt_frequency_weights(counts)
+assert [round(w, 3) for w in loss_weights] == [0.75, 2.738, 10.66, 6.644], loss_weights   # protocol section 4
+ckpt = data / "checkpoints" / f"ckpt_DamageFormer_cross_event_zeroshot_{EVENT}.pth"
+paths = {"data": str(data), "bright_root": str(BRIGHT_ROOT), "manifest": str(ours / "splits" / "noto_split_manifest.csv"),
+         "init_checkpoint": str(ckpt), "out": str(runs), "source_tiles": str(ours / "splits" / "source_tiles.txt"),
+         "source_data": str(sources)}
+load_index(manifest, TileStore(data), runs)          # build the building-index cache once, before two runs need it
+
+os.environ["PYTHONPATH"] = str(ours / "src")          # the runs are child processes
+workers, jobs = max(1, os.cpu_count() // 2), []
+for seed in PROXY_SEEDS:
+    cfg = proxy_config(seed, EPOCHS, RHO, paths, aggregation=AGGREGATION, class_weights=list(weights), background=BACKGROUND,
+                       loss_class_weights=loss_weights, workers=workers)
+    path = WORK / "configs" / f"{cfg['experiment']}_s{seed}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(cfg))
+    jobs.append(Job(path.stem, (sys.executable, "-m", "bright_al.run", "--config", str(path), "--cleanup",
+                                "--repo", str(ours)), proxy_cost(cfg)))
+t0 = time.time()
+status = run_jobs(jobs, [0, 1], DEADLINE_H * 3600, WORK / "logs")
+print(json.dumps(status, indent=2), f"| wall {(time.time() - t0) / 3600:.2f} h")
+frame = rebuild_experiments(runs)                     # the runs have ended: complete and race-free
+print(frame[["run_id", "round", "recall_destroyed", "macro_f1", "labelled_macro_f1", "unopened_macro_f1",
+             "unopened_recall_destroyed", "train_seconds"]].to_string(index=False))
+print("model states left:", sorted(p.relative_to(runs).as_posix() for p in runs.rglob("*.pt")))
+table = aggregation_table(runs, weights)
+table.to_csv(WORK / "aggregation_table.csv", index=False)
+print(table.drop(columns=["background"]).round(4).to_string(index=False))""",
+]
+
+
 P1_NOTO_FROZEN = [
     """# P1 · Noto: donmuş özellik testi
 
@@ -477,6 +542,7 @@ NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RE
              "p1_noto_aggregation": P1_NOTO_AGGREGATION,
              "p1_noto_background": P1_NOTO_BACKGROUND,
              "p1_noto_frozen": P1_NOTO_FROZEN,
+             "p1_noto_loss": P1_NOTO_LOSS,
              **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)}}
 
 if __name__ == "__main__":
