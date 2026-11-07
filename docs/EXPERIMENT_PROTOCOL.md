@@ -118,6 +118,11 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
     - **≥ 0,70:** Özellikler ayırıyor, sorun tam ağ eğitiminde. Sıradaki deney yalnız başlık ya da sınırlı katman eğitimi olur (ayrı onay).
     - **< 0,70:** Özelliklerin ya da SAR sinyalinin sınırı muhtemel; yeni eğitim rejimi denemek için gerekçe zayıflar.
   - C = 0,01; 0,1; 10 yalnız duyarlılık için raporlanır, kararı değiştirmez. Öğrenme oranı kuralı değişmez. Türkiye etiketleri girmez.
+  - **Sonuç (8 Kasım): özellikler ayırmıyor.**
+    - 3. tur, C = 1, 3 tohum ortalaması yıkılmış AUC 0,587 (0,588 / 0,606 / 0,566); eşik 0,70. Karıştırılmış etiket kontrolü 0,478.
+    - Duyarlılık: C = 0,01 / 0,1 / 10 için 0,605 / 0,593 / 0,584.
+    - Aynı tohumlarda tam ince ayar (0,673 / 0,660 / 0,583) her tohumda daha iyi.
+    - Yalnız başlık, sınırlı katman ya da LoRA gibi yeni bir eğitim rejimi denenmez.
 - **Kaynak karolar (P0'da hazırlandı):** `splits/source_tiles.txt`, 1.958 karo. BRIGHT'ın `standard_ML` eğitim ve test listelerinden, Türkiye ve Noto dışında optik görüntüsü Zenodo'da dağıtılan 9 olayın karoları: Bata, Beyrut, Kongo, Haiti, Hawaii, La Palma, Libya, Marshall, Fas. Bunlar hazır modellerin eğitimde gördüğü karolar; amaç unutmayı önlemek. Meksika, Myanmar ve Ukrayna'nın optik görüntüsü dağıtılmıyor ve bina etiketleri yok. Görüntüler ayrı bir Kaggle veri setinde (`bright-v24-sources`); Hugging Face ve Zenodo arşivleri 2.202 dosyanın hepsinde boyut ve CRC32 olarak aynı.
 
 ## 5. Aktif öğrenme döngüsü

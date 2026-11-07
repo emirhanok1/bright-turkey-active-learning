@@ -25,7 +25,7 @@ from .sampling import make_plan, plan_rng
 from .selection import initial_set, select
 from .splits import POOL, TEST, SplitManifest
 from .tiles import TileStore
-from .training import LR, WEIGHT_DECAY, PlannedCrops, round_samples, train_on_plan
+from .training import WEIGHT_DECAY, PlannedCrops, round_samples, train_on_plan
 
 SHARED = "shared"   # round 0 belongs to every arm of the seed
 FIT_KEYS = ("recall_intact", "recall_damaged", "recall_destroyed", "macro_f1", "n_buildings")
@@ -99,7 +99,7 @@ class ActiveLearningRun:
 
     def _fresh(self):
         model = self.model_factory().to(self.device)
-        opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
+        opt = torch.optim.AdamW(model.parameters(), lr=self.cfg.lr, weight_decay=WEIGHT_DECAY)
         return model, opt, torch.amp.GradScaler(self.device.type, enabled=self.cfg.amp_train)
 
     def _labelled(self, arm: str, r: int, model, labelled_prev: np.ndarray) -> np.ndarray:
@@ -182,7 +182,7 @@ class ActiveLearningRun:
             "run_id": cfg.run_id, "experiment": cfg.experiment, "arm": arm, "seed": cfg.seed, "round": r,
             "n_labelled": int(len(labelled)), "train_samples": round_samples(len(labelled), cfg.epochs, cfg.cap, cfg.batch),
             "epochs": cfg.epochs, "rho": cfg.rho, "background": cfg.background, "aggregation": cfg.aggregation,
-            "loss_weighted": cfg.loss_class_weights is not None,
+            "loss_weighted": cfg.loss_class_weights is not None, "lr": cfg.lr,
             "config_hash": cfg.config_hash(), **{k: self.env.get(k) for k in
                                                 ("git_commit", "git_dirty", "manifest_sha256", "bright_commit", "torch", "gpu")},
             "status": "done", **metrics,

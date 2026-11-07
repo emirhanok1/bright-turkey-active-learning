@@ -209,3 +209,20 @@ def test_ranking_table_scores_saved_predictions_without_thresholds(tmp_path):
     assert t.background.tolist() == ["ignore"] and t.seed.tolist() == [0]
     assert t.auc_destroyed.iloc[0] == pytest.approx(0.625)           # A beats both others, B ties one and loses one
     assert t.auc_damaged.iloc[0] == 1.0 and t.recall_at_share.iloc[0] == 0.5
+    assert t.lr.tolist() == [1e-4]                                   # results written before the lr setting
+
+
+def test_learning_rate_is_its_own_setting_and_old_results_count_as_bright_default():
+    from bright_al.noto import decide_option, proxy_config
+    cfg = proxy_config(0, 2, 0.5, PATHS, lr=1e-5)
+    assert cfg["experiment"] == "p1_noto_E2_rho0.5_include_lr1e-05" and cfg["lr"] == 1e-5
+    assert proxy_config(0, 2, 0.5, PATHS)["experiment"] == "p1_noto_E2_rho0.5_include"
+    with pytest.raises(ValueError):
+        proxy_config(0, 2, 0.5, PATHS, lr=0.0)
+    old = grid_frame({(2, 0.5): 0.10})                                  # no lr column: written before the setting
+    d = decide_option(pd.concat([old, grid_frame({(2, 0.5): 0.12}).assign(lr=1e-5)]), "lr", 1e-4, 1e-5, epochs=2, rho=0.5)
+    assert d["lr"] == 1e-5 and d["scores"] == pytest.approx({1e-4: 0.10, 1e-5: 0.12})   # exactly 2 points
+    close = pd.concat([old, grid_frame({(2, 0.5): 0.115}).assign(lr=1e-5)])
+    assert decide_option(close, "lr", 1e-4, 1e-5, epochs=2, rho=0.5)["lr"] == 1e-4
+    with pytest.raises(ValueError, match="seeds"):
+        decide_option(pd.concat([old, old.assign(lr=1e-4)]), "lr", 1e-4, 1e-5, epochs=2, rho=0.5)   # six default runs

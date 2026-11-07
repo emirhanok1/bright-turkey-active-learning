@@ -10,6 +10,7 @@ import pandas as pd
 import torch
 
 from .aggregation import METHODS, Aggregator, inverse_frequency_weights
+from .config import DEFAULT_LR
 from .evaluate import BUILDING_COLUMNS, PROBS, VOTES, evaluate
 from .metrics import BuildingConfusion, class_auc, recall_at_share
 from .splits import SplitManifest
@@ -80,17 +81,19 @@ NOTO_BUDGETS = (847, 1693, 2540)        # same absolute label counts as Türkiye
 PROXY_EPOCHS, PROXY_RHOS, PROXY_SEEDS = (2, 5, 10), (0.0, 0.5), (0, 1, 2)
 DECISION_ROUND = 2                      # third round, N_L = 2,540
 TRAINING_MARGIN = 0.02                  # destroyed recall: a costlier or non-default option needs 2 points more
-RUN_KEYS = ("run_id", "seed", "epochs", "rho", "background", "loss_weighted")
+RUN_KEYS = ("run_id", "seed", "epochs", "rho", "background", "loss_weighted", "lr")
 
 
 def proxy_config(seed: int, epochs: int, rho: float, paths: dict, *, aggregation: str = DEFAULT_METHOD,
-                 class_weights=None, background: str = "include", loss_class_weights=None, workers: int = 2) -> dict:
+                 class_weights=None, background: str = "include", loss_class_weights=None, lr: float = DEFAULT_LR,
+                 workers: int = 2) -> dict:
     """One Noto proxy run (random arm, 3 rounds) as a YAML-ready dict, validated by RunConfig."""
     from .config import RunConfig
-    tag = f"E{epochs}_rho{rho:g}_{background}" + ("_lossw" if loss_class_weights is not None else "")
+    tag = (f"E{epochs}_rho{rho:g}_{background}" + ("_lossw" if loss_class_weights is not None else "")
+           + ("" if lr == DEFAULT_LR else f"_lr{lr:g}"))
     cfg = {"experiment": f"p1_noto_{tag}", "seed": seed, "arms": ["random"], "epochs": epochs, "rho": rho,
            "background": background, "aggregation": aggregation, "class_weights": class_weights,
-           "loss_class_weights": None if loss_class_weights is None else list(loss_class_weights),
+           "loss_class_weights": None if loss_class_weights is None else list(loss_class_weights), "lr": lr,
            "budgets_abs": list(NOTO_BUDGETS), "workers": workers, "paths": dict(paths)}
     RunConfig.from_dict(cfg)
     return cfg
@@ -120,9 +123,10 @@ def prefer_cheaper(scores: dict, order: list, margin: float = TRAINING_MARGIN):
 
 def _round_means(frame: pd.DataFrame, seeds=PROXY_SEEDS, round_: int = DECISION_ROUND, **fixed) -> pd.DataFrame:
     sub = frame[frame["round"] == round_]
+    sub = sub.assign(lr=sub["lr"].fillna(DEFAULT_LR) if "lr" in sub else DEFAULT_LR)   # older results carry no lr
     for col, value in fixed.items():
         sub = sub[sub[col] == value]
-    g = sub.groupby(["epochs", "rho", "background", "loss_weighted"])
+    g = sub.groupby(["epochs", "rho", "background", "loss_weighted", "lr"])
     out = g.agg(recall=("recall_destroyed", "mean"), seeds=("seed", lambda s: tuple(sorted(s))))
     bad = out[out.seeds != tuple(sorted(seeds))]
     if len(bad):
@@ -133,7 +137,7 @@ def _round_means(frame: pd.DataFrame, seeds=PROXY_SEEDS, round_: int = DECISION_
 def decide_grid(frame: pd.DataFrame, seeds=PROXY_SEEDS) -> dict:
     """E and rho from the grid: the cheapest E (then rho = 0) whose mean recall is within 2 points of the best."""
     means = _round_means(frame, seeds, background="include", loss_weighted=False)
-    scores = {(int(e), float(r)): float(v) for (e, r, _, _), v in means.recall.items()}
+    scores = {(int(e), float(r)): float(v) for (e, r, *_), v in means.recall.items()}
     missing = {(e, r) for e in PROXY_EPOCHS for r in PROXY_RHOS} - set(scores)
     if missing:
         raise ValueError(f"grid cells missing: {sorted(missing)}")
@@ -185,7 +189,7 @@ def ranking_table(runs_dir: str | Path, share: float, round_: int = DECISION_ROU
 def _saved_predictions(runs_dir: str | Path, round_: int):
     """(run settings, test predictions) of every run with a result at this round."""
     for result in sorted(Path(runs_dir).glob(f"*/random/result_r{round_}.json")):
-        meta = json.loads(result.read_text(encoding="utf-8"))
+        meta = {"lr": DEFAULT_LR, **json.loads(result.read_text(encoding="utf-8"))}   # results before 8 Nov carry no lr
         yield {k: meta[k] for k in RUN_KEYS}, pd.read_csv(result.with_name(f"test_buildings_r{round_}.csv"))
 
 

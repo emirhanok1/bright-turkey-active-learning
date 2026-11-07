@@ -236,3 +236,8 @@
   - **Etiket artınca sıralama artmıyor (dahil, 3 tohum):** AUC 0,64 → 0,62 → 0,64; recall %16,6 → %10,3 → %13,4; piksel mIoU 38,28 → 39,68 → 41,26. Noto'da ek etiketler büyük ölçüde aynı bloktan geliyor; Türkiye'de durum farklı olabilir.
   - **Mahalle etkisi (yok say koşuları):** Açılmamış binalarda `noto_0202` içinde recall %76, AUC 0,91, karo içi AUC 0,86; diğer bloklarda (yaklaşık 25 yıkılmış) %16, 0,72, 0,75; testte %10,7, 0,60, 0,61. Model en çok etiketin yoğun olduğu mahallede başarılı. Hipotez: etiketlerin coğrafi çeşitliliği sayısından önemli olabilir. Kayıp ağırlığı koşuları aynı ölçümü "dahil" ayarında verecek.
   - Sıradaki: donmuş özellik testi (`notebooks/p1_noto_frozen.ipynb`) ve kayıp ağırlığı (`notebooks/p1_noto_loss.ipynb`).
+- **8 Kas 2026 (gece):** Donmuş özellik testi bitti (`emirhan71/notebook39298f1ea5`, yaklaşık 5 dakika, commit `af5b87b`; kaynak repodakiyle aynı). Sayılar Kaggle günlüğünden; çıktı henüz indirilmedi.
+  - **Sonuç: özellikler ayırmıyor.** Yıkılmış AUC 0,587, eşik 0,70. Karıştırılmış etiket kontrolü 0,478; hiçbir C değeri 0,61'i geçmiyor.
+  - Etiketli binalarda AUC 0,92, testte 0,59. Ağ hiç eğitilmeden doğrusal sınıflandırıcıda da aynı açık var; açık yalnız tam ağın ezberinden gelmiyor, etiketli verinin kendisinden de geliyor.
+  - Tam ince ayar her tohumda daha iyi (fark −0,085 / −0,054 / −0,017). Etiket artınca AUC yine artmıyor: 0,572 → 0,572 → 0,587.
+  - Kural gereği yeni eğitim rejimi denenmez. Öğrenme oranı denemesinin kodu yazıldı: `lr` ayarı, varsayılan 1e-4. Eski koşuların ayar özeti değişmedi (63 kayıtta doğrulandı). Testler: 139 geçti; 9 bilerek bozmanın hepsi yakalandı.

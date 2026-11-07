@@ -13,6 +13,8 @@ from .aggregation import METHODS, Aggregator
 from .masks import BACKGROUND_MODES
 from .selection import ARMS
 
+DEFAULT_LR = 1e-4   # BRIGHT's AdamW learning rate, constant (no scheduler)
+
 
 @dataclass(frozen=True)
 class Paths:
@@ -49,6 +51,7 @@ class RunConfig:
     amp_eval: bool = False
     workers: int = 2
     checkpoint_every: int = 500    # batches between mid-round checkpoints
+    lr: float = DEFAULT_LR         # AdamW learning rate; 1e-5 only in the P1 sixth setting
     run_id: str = field(default="")
 
     def __post_init__(self):
@@ -69,6 +72,8 @@ class RunConfig:
             raise ValueError("rho must be in [0, 1]; rho > 0 needs paths.source_tiles and paths.source_data")
         if self.epochs < 1 or self.batch < 1 or self.crop > self.tile_size:
             raise ValueError("invalid epochs, batch or crop")
+        if not (math.isfinite(self.lr) and self.lr > 0):
+            raise ValueError("lr must be a positive number")
         if not self.run_id:
             object.__setattr__(self, "run_id", f"{self.experiment}_s{self.seed}")
 
@@ -86,6 +91,8 @@ class RunConfig:
     def config_hash(self) -> str:
         """SHA-256 over the settings that change results (not paths, workers or the run id)."""
         d = {k: v for k, v in asdict(self).items() if k not in ("paths", "workers", "run_id", "checkpoint_every")}
+        if d["lr"] == DEFAULT_LR:
+            del d["lr"]                # runs from before the lr setting keep their hash
         return hashlib.sha256(json.dumps(d, sort_keys=True, default=list).encode()).hexdigest()
 
     @classmethod

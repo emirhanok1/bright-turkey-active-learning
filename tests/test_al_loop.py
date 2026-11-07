@@ -85,6 +85,7 @@ def test_full_run_shares_round0_and_grows_nested_labelled_sets(tmp_path):
     data = make_data(tmp_path / "data")
     frame = make_run(tmp_path / "data", tmp_path / "out", data).run()
     assert len(frame) == 1 + 3 * 2 and (frame.status == "done").all()
+    assert (frame.lr == 1e-4).all()
     run_dir = tmp_path / "out" / "t_s0"
     l0 = np.load(run_dir / SHARED / "labelled_r0.npy")
     assert len(l0) == 2 and set(l0) <= set(data[2].ids("pool"))         # budgets of N_P = 24: 2, 5, 7
@@ -330,3 +331,18 @@ def test_absolute_budgets_cleanup_and_loss_flag(tmp_path):
         replace(cfg, budgets_abs=(6, 3))
     with pytest.raises(ValueError):
         replace(cfg, budgets_abs=(3, 6, 100)).budgets(24)              # larger than the pool
+
+
+def test_the_optimizer_takes_the_config_learning_rate_and_the_default_keeps_old_hashes(tmp_path):
+    import hashlib
+    from dataclasses import asdict, replace
+    cfg = config(tmp_path, tmp_path / "out")
+    before = {k: v for k, v in asdict(cfg).items() if k not in ("paths", "workers", "run_id", "checkpoint_every", "lr")}
+    assert cfg.config_hash() == hashlib.sha256(json.dumps(before, sort_keys=True, default=list).encode()).hexdigest()
+    slow = replace(cfg, lr=1e-5)
+    assert slow.config_hash() != cfg.config_hash()
+    with pytest.raises(ValueError):
+        replace(cfg, lr=float("nan"))
+    store, manifest, index = make_data(tmp_path / "data")
+    run = ActiveLearningRun(slow, store, manifest, index, factory, ce, torch.device("cpu"), {"git_commit": "test"})
+    assert run._fresh()[1].param_groups[0]["lr"] == 1e-5

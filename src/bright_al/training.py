@@ -12,7 +12,7 @@ from .masks import TileFootprints, training_target
 from .sampling import CROP, Sample, bright_crop
 from .tiles import TileStore, model_inputs
 
-LR, WEIGHT_DECAY, BATCH = 1e-4, 5e-3, 4   # BRIGHT's AdamW; constant learning rate (no scheduler)
+WEIGHT_DECAY, BATCH = 5e-3, 4   # BRIGHT's AdamW weight decay; the learning rate comes from the run config
 
 
 def iterations(n_samples: int, batch: int = BATCH) -> int:
