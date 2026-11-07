@@ -83,3 +83,29 @@ def test_f1_formula_matches_the_harmonic_mean_on_the_f2_confusion():
     p, r = bc.precision(), bc.recall()
     np.testing.assert_allclose(bc.f1(), 2 * p * r / (p + r))
     assert round(bc.summary()["macro_f1"], 3) == 0.311
+
+
+def test_class_auc_matches_sklearn_with_ties():
+    from sklearn.metrics import roc_auc_score
+    from bright_al.metrics import class_auc
+    rng = np.random.default_rng(0)
+    truth = rng.choice([1, 2, 3], size=300, p=[0.7, 0.1, 0.2])
+    scores = np.round(rng.random(300) + 0.3 * (truth == 3), 1)      # rounding makes many ties
+    assert class_auc(truth, scores) == pytest.approx(roc_auc_score(truth == 3, scores))
+    assert class_auc(truth, scores, label=2) == pytest.approx(roc_auc_score(truth == 2, scores))
+    assert class_auc([3, 3, 1], [0.9, 0.8, 0.1]) == 1.0 and class_auc([3, 3, 1], [0.1, 0.2, 0.9]) == 0.0
+    assert class_auc([3, 1], [0.5, 0.5]) == 0.5
+    with pytest.raises(ValueError):
+        class_auc([1, 1], [0.1, 0.2])
+
+
+def test_recall_at_share_flags_the_top_of_the_ranking():
+    from bright_al.metrics import recall_at_share
+    truth = [3, 1, 3, 1, 1, 3, 1, 1, 1, 1]
+    scores = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0.0]
+    assert recall_at_share(truth, scores, 0.1) == pytest.approx(1 / 3)
+    assert recall_at_share(truth, scores, 0.3) == pytest.approx(2 / 3)
+    assert recall_at_share(truth, scores, 0.6) == 1.0
+    assert recall_at_share(truth, scores, 0.0001) == pytest.approx(1 / 3)   # at least one building is flagged
+    with pytest.raises(ValueError):
+        recall_at_share(truth, scores, 0.0)

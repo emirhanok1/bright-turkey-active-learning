@@ -421,10 +421,62 @@ print(table.drop(columns=["loss_weighted"]).round(4).to_string(index=False))""",
 ]
 
 
+P1_NOTO_FROZEN = [
+    """# P1 · Noto: donmuş özellik testi
+
+Noto'yu görmemiş hazır DamageFormer hiç eğitilmez. Her binanın özelliği çıkarılır, etiketli binalar üzerinde lojistik regresyon eğitilir, Noto testinde ölçülür. Karar protokol Bölüm 4'teki kuralla verilir: 3. turda, 3 tohum ortalaması yıkılmış AUC ≥ 0,70 ise özellikler ayırıyordur.
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → Your Datasets → `bright-v24-turkey-noto`.
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**. Tahmini süre 15 dakikadan az.
+
+**Ne yapar:**
+- 29 havuz ve 14 test karosunda bina özelliklerini çıkarır (`fusion_layer_3`).
+- 3 tohum × 3 tur etiketli küme × 4 C değeriyle sınıflandırıcı eğitir; C = 1 dışındakiler yalnız duyarlılık içindir.
+- Karıştırılmış etiketle kontrol yapar: AUC 0,5 civarında olmalı.
+- Sonuçlar `/kaggle/working/p1_noto_frozen/` altında: `frozen_test.csv`, `frozen_test.json`, `frozen_features.npy`, bina dizini.""",
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/p1_noto_frozen"),
+    """import numpy as np
+import torch
+from bright_al import pilot
+from bright_al.frozen import building_features, decide_frozen, frozen_table
+from bright_al.models import build, load_checkpoint
+from bright_al.noto import EVENT
+from bright_al.run import load_index
+from bright_al.splits import SplitManifest
+from bright_al.tiles import TileStore
+
+assert torch.cuda.is_available(), "select the GPU T4 x2 accelerator"
+device, workers = torch.device("cuda"), max(1, os.cpu_count() - 1)
+data, ours = pilot.find_data_root(), CODE / "ours"
+manifest = SplitManifest.load(ours / "splits" / "noto_split_manifest.csv")
+store = TileStore(data)
+index = load_index(manifest, store, WORK)
+model = build("damageformer", BRIGHT_ROOT)
+load_checkpoint(model, data / "checkpoints" / f"ckpt_DamageFormer_cross_event_zeroshot_{EVENT}.pth")
+
+t0 = time.time()
+features = building_features(model, store, index, device, workers)
+np.save(WORK / "frozen_features.npy", features)
+print(f"features {features.shape} in {time.time() - t0:.0f} s")
+table = frozen_table(index, features)
+table.to_csv(WORK / "frozen_test.csv", index=False)
+decision = decide_frozen(table)
+(WORK / "frozen_test.json").write_text(json.dumps({**decision, "our_commit": our_commit, "bright_commit": bright_commit,
+                                                   "manifest_sha256": manifest.sha256, "wall_seconds": round(time.time() - t0)}, indent=2))
+print(table.round(4).to_string(index=False))
+print("control mean AUC (expected near 0.5):", round(float(table[table.control].auc_destroyed.mean()), 4))
+print("DECISION:", decision)""",
+]
+
+
 NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE,
              "p0_sources_prep": P0_SOURCES_PREP,
              "p1_noto_aggregation": P1_NOTO_AGGREGATION,
              "p1_noto_background": P1_NOTO_BACKGROUND,
+             "p1_noto_frozen": P1_NOTO_FROZEN,
              **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)}}
 
 if __name__ == "__main__":

@@ -192,3 +192,20 @@ def test_aggregation_retest_on_saved_predictions(tmp_path):
     assert other["decision"] == "mean"                               # the default stays when it is not beaten by a point
     with pytest.raises(ValueError, match="seeds"):
         retest_aggregation(t, epochs=10, rho=0.0)                     # one seed is not enough
+
+
+def test_ranking_table_scores_saved_predictions_without_thresholds(tmp_path):
+    from bright_al.evaluate import BUILDING_COLUMNS
+    from bright_al.noto import ranking_table
+    assert ranking_table(tmp_path, 0.5).empty and "auc_destroyed" in ranking_table(tmp_path, 0.5).columns
+    d = tmp_path / "run_s0" / "random"
+    d.mkdir(parents=True)
+    (d / "result_r2.json").write_text(json.dumps({"run_id": "run_s0", "seed": 0, "epochs": 2, "rho": 0.5,
+                                                  "background": "ignore", "loss_weighted": False}))
+    rows = [("t", 1, 3, "test", 0.1, 0.1, 0.8, 0, 0, 9, 0.0), ("t", 2, 1, "test", 0.6, 0.3, 0.1, 9, 0, 0, 0.0),
+            ("t", 3, 3, "test", 0.7, 0.2, 0.1, 9, 0, 0, 0.0), ("t", 4, 2, "test", 0.2, 0.5, 0.3, 0, 9, 0, 0.0)]
+    pd.DataFrame(rows, columns=BUILDING_COLUMNS).to_csv(d / "test_buildings_r2.csv", index=False)
+    t = ranking_table(tmp_path, 0.25)
+    assert t.background.tolist() == ["ignore"] and t.seed.tolist() == [0]
+    assert t.auc_destroyed.iloc[0] == pytest.approx(0.625)           # A beats both others, B ties one and loses one
+    assert t.auc_damaged.iloc[0] == 1.0 and t.recall_at_share.iloc[0] == 0.5

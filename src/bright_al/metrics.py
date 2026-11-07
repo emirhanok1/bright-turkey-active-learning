@@ -72,6 +72,28 @@ def aulc(budgets, values) -> float:
     return float(np.sum((v[1:] + v[:-1]) / 2 * np.diff(b)) / (b[-1] - b[0]))
 
 
+def class_auc(truth, scores, label: int = 3) -> float:
+    """Rank AUC of one class against the others; equal scores count half."""
+    truth, scores = np.asarray(truth), np.asarray(scores, dtype=float)
+    positive = truth == label
+    n_pos, n_neg = int(positive.sum()), int((~positive).sum())
+    if not n_pos or not n_neg:
+        raise ValueError("AUC needs the class and at least one other building")
+    _, inverse, counts = np.unique(scores, return_inverse=True, return_counts=True)
+    ranks = (np.cumsum(counts) - (counts - 1) / 2)[inverse]
+    return float((ranks[positive].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+
+
+def recall_at_share(truth, scores, share: float, label: int = 3) -> float:
+    """Recall of one class when the top `share` of buildings by score are flagged; equal scores keep file order."""
+    truth, scores = np.asarray(truth), np.asarray(scores, dtype=float)
+    positive = truth == label
+    if not positive.any() or not 0 < share <= 1:
+        raise ValueError("need the class among the buildings and 0 < share <= 1")
+    flagged = np.argsort(-scores, kind="stable")[:max(1, round(share * len(truth)))]
+    return float(positive[flagged].sum() / positive.sum())
+
+
 class BuildingConfusion:
     """3 x 3 confusion over damage labels 1..3; rows are truth, columns predictions."""
 

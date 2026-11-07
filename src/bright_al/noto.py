@@ -11,7 +11,7 @@ import torch
 
 from .aggregation import METHODS, Aggregator, inverse_frequency_weights
 from .evaluate import BUILDING_COLUMNS, PROBS, VOTES, evaluate
-from .metrics import BuildingConfusion
+from .metrics import BuildingConfusion, class_auc, recall_at_share
 from .splits import SplitManifest
 from .tiles import TileStore
 
@@ -80,6 +80,7 @@ NOTO_BUDGETS = (847, 1693, 2540)        # same absolute label counts as Türkiye
 PROXY_EPOCHS, PROXY_RHOS, PROXY_SEEDS = (2, 5, 10), (0.0, 0.5), (0, 1, 2)
 DECISION_ROUND = 2                      # third round, N_L = 2,540
 TRAINING_MARGIN = 0.02                  # destroyed recall: a costlier or non-default option needs 2 points more
+RUN_KEYS = ("run_id", "seed", "epochs", "rho", "background", "loss_weighted")
 
 
 def proxy_config(seed: int, epochs: int, rho: float, paths: dict, *, aggregation: str = DEFAULT_METHOD,
@@ -164,15 +165,28 @@ def worsening(frame: pd.DataFrame, zero_shot: dict, **setting) -> list[dict]:
 
 def aggregation_table(runs_dir: str | Path, class_weights, round_: int = DECISION_ROUND) -> pd.DataFrame:
     """Macro F1 and destroyed recall of every aggregation method, per finished run, from its saved test predictions."""
-    keys = ("run_id", "seed", "epochs", "rho", "background", "loss_weighted")
     rows = []
+    for meta, preds in _saved_predictions(runs_dir, round_):
+        scores = aggregation_scores(list(preds[list(BUILDING_COLUMNS)].itertuples(index=False, name=None)), class_weights)
+        rows.append({**meta, **{m: s["macro_f1"] for m, s in scores.items()},
+                     **{f"recall_{m}": s["recall_destroyed"] for m, s in scores.items()}})
+    return pd.DataFrame(rows, columns=[*RUN_KEYS, *METHODS, *(f"recall_{m}" for m in METHODS)])  # columns even if empty
+
+
+def ranking_table(runs_dir: str | Path, share: float, round_: int = DECISION_ROUND) -> pd.DataFrame:
+    """Threshold-free supporting metrics per finished run (protocol section 4); they decide nothing."""
+    rows = [{**meta, "auc_destroyed": class_auc(preds["label"], preds["p_destroyed"]),
+             "auc_damaged": class_auc(preds["label"], preds["p_damaged"], label=2),
+             "recall_at_share": recall_at_share(preds["label"], preds["p_destroyed"], share)}
+            for meta, preds in _saved_predictions(runs_dir, round_)]
+    return pd.DataFrame(rows, columns=[*RUN_KEYS, "auc_destroyed", "auc_damaged", "recall_at_share"])
+
+
+def _saved_predictions(runs_dir: str | Path, round_: int):
+    """(run settings, test predictions) of every run with a result at this round."""
     for result in sorted(Path(runs_dir).glob(f"*/random/result_r{round_}.json")):
         meta = json.loads(result.read_text(encoding="utf-8"))
-        preds = pd.read_csv(result.with_name(f"test_buildings_r{round_}.csv"))
-        scores = aggregation_scores(list(preds[list(BUILDING_COLUMNS)].itertuples(index=False, name=None)), class_weights)
-        rows.append({**{k: meta[k] for k in keys}, **{m: s["macro_f1"] for m, s in scores.items()},
-                     **{f"recall_{m}": s["recall_destroyed"] for m, s in scores.items()}})
-    return pd.DataFrame(rows, columns=[*keys, *METHODS, *(f"recall_{m}" for m in METHODS)])  # columns even if empty
+        yield {k: meta[k] for k in RUN_KEYS}, pd.read_csv(result.with_name(f"test_buildings_r{round_}.csv"))
 
 
 def retest_aggregation(table: pd.DataFrame, seeds=PROXY_SEEDS, **setting) -> dict:

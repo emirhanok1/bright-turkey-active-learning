@@ -47,9 +47,9 @@ def check_feature_map(feat: torch.Tensor, tile_hw: tuple[int, int]) -> None:
 
 @torch.inference_mode()
 def pool_pass(model, store: TileStore, index: BuildingIndex, device: torch.device, *, features: bool,
-              amp: bool = True, workers: int = 2) -> PoolScores:
-    """fp16 inference over every pool tile with usable buildings; scores aligned with index.ids(POOL)."""
-    pool = index.frame.loc[index.ids(POOL)]
+              amp: bool = True, workers: int = 2, split: str = POOL) -> PoolScores:
+    """Inference over every tile of a split with usable buildings; scores aligned with index.ids(split)."""
+    pool = index.frame.loc[index.ids(split)]
     rows_by_tile = {t: g for t, g in pool.groupby("tile", sort=True)}
     loader = DataLoader(TileDataset(store, sorted(rows_by_tile)), batch_size=1, num_workers=workers,
                         pin_memory=device.type == "cuda")

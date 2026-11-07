@@ -95,6 +95,9 @@ def test_pool_pass_scores_every_pool_building_in_index_order(tmp_path):
     assert scores.features.shape == (2, 256)
     np.testing.assert_allclose(np.linalg.norm(scores.features, axis=1), 1.0, atol=1e-5)
     assert pool_pass(model, store, index, torch.device("cpu"), features=False, amp=False, workers=0).features is None
+    test_scores = pool_pass(model, store, index, torch.device("cpu"), features=True, amp=False, workers=0, split="test")
+    assert list(test_scores.ids) == list(index.ids("test")) and not set(test_scores.ids) & set(scores.ids)
+    assert test_scores.features.shape == (len(index.ids("test")), 256)
 
 
 @needs_bright
