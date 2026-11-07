@@ -100,6 +100,18 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
   - Etiketli − açılmamış makro F1 farkı en az 10 puansa **ezber** var sayılır.
   - Açılmamış − test makro F1 farkı en az 10 puansa **bölge farkı** var sayılır. İkisi birlikte görülebilir.
 - **Öğrenme oranı, altıncı ayar (Emirhan onayladı, 7 Kasım; sonuçlar görülmeden yazıldı):** Yukarıdaki tanı ezber gösterirse, arka plan ve kayıp ağırlığı kararlarından sonra denenir. Adaylar 1e-4 (varsayılan, BRIGHT) ve 1e-5; seçilen E, ρ, arka plan ve kayıp ağırlığı değişmez; 3 tohum. Ölçüt aynı: 3. turdaki yıkılmış recall'ın 3 tohum ortalaması, ağırlıklı oyla; fark 2 puandan azsa varsayılan kalır. Kötüleşme kontrolü de yapılır. Karar Noto'da verilir, Türkiye etiketleri girmez. Başvuru formu beş ayar saydığı için bu ek, sonuç raporunda ayrıca belirtilir.
+- **Yardımcı sıralama ölçütleri (Emirhan onayladı, 7 Kasım; arka plan sonuçları görülmeden yazıldı):** Birincil ölçüt ve bütün karar kuralları değişmez; bu ölçütler hiçbir kararı değiştirmez, birincil ölçütle yan yana raporlanır.
+  - **Yıkılmış AUC:** Binalar ortalama yıkılmış olasılığına (`p_destroyed`) göre sıralanır; yıkılmış binalar diğer iki sınıfa karşı ölçülür.
+  - **Sabit oranda recall:** Test binalarının, havuzdaki gerçek yıkılmış payı kadarı (Noto: 558 / 4.132 = %13,5) `p_destroyed` sırasına göre işaretlenir; bulunan yıkılmışların oranı verilir. Oran bütün kollarda aynıdır ve testten alınmaz. Bu bir raporlama ölçütüdür, harita üretme kuralı değildir.
+  - **Neden:** Izgara tahminlerinde (7 Kasım) seçilen ayarın tohumlar arası recall farkı 15,38 puanken sabit oranda recall farkı 3,55 puan. Tohum gürültüsünün büyük kısmı karar eşiğinden geliyor.
+  - **Şeffaflık:** Izgara kuralı sabit oranda recall ile işletilseydi (2; 0) seçilirdi (ortalamalar: (2; 0) 27,81, (2; 0,5) 26,43, (5; 0) 28,99, (5; 0,5) 25,44, (10; 0) 27,22, (10; 0,5) 26,43). Kural sonuçlardan önce yazıldığı ve fark gürültü içinde kaldığı için karar değişmez.
+- **Donmuş özellik testi (Emirhan onayladı, 7 Kasım; sonuçlar görülmeden yazıldı):** Sorunun tam ağ eğitiminde mi, özelliklerde mi olduğunu ayırır.
+  - **Model:** Noto'yu görmemiş hazır DamageFormer; hiç eğitilmez. Özellik, k-merkez ile aynı kod: `fusion_layer_3`, bina alanı ağırlıklı ortalama, L2 normalize.
+  - **Sınıflandırıcı:** Etiketli küme üzerinde standartlaştırma ve çok sınıflı lojistik regresyon; C = 1, sınıf ağırlığı dengeli, ayar yapılmaz. Etiketli kümeler ızgaranın rastgele kolundakilerle aynıdır (aynı tohumlar; 847, 1.693, 2.540 bina).
+  - **Karar:** 3. turda (N_L = 2.540), 3 tohum ortalaması, Noto testinde yıkılmış AUC. Eşik 0,70 (18 ızgara koşusunun en iyisi 0,685; seçilen ayarın ortalaması 0,64).
+    - **≥ 0,70:** Özellikler ayırıyor, sorun tam ağ eğitiminde. Sıradaki deney yalnız başlık ya da sınırlı katman eğitimi olur (ayrı onay).
+    - **< 0,70:** Özelliklerin ya da SAR sinyalinin sınırı muhtemel; yeni eğitim rejimi denemek için gerekçe zayıflar.
+  - C = 0,01; 0,1; 10 yalnız duyarlılık için raporlanır, kararı değiştirmez. Öğrenme oranı kuralı değişmez. Türkiye etiketleri girmez.
 - **Kaynak karolar (P0'da hazırlandı):** `splits/source_tiles.txt`, 1.958 karo. BRIGHT'ın `standard_ML` eğitim ve test listelerinden, Türkiye ve Noto dışında optik görüntüsü Zenodo'da dağıtılan 9 olayın karoları: Bata, Beyrut, Kongo, Haiti, Hawaii, La Palma, Libya, Marshall, Fas. Bunlar hazır modellerin eğitimde gördüğü karolar; amaç unutmayı önlemek. Meksika, Myanmar ve Ukrayna'nın optik görüntüsü dağıtılmıyor ve bina etiketleri yok. Görüntüler ayrı bir Kaggle veri setinde (`bright-v24-sources`); Hugging Face ve Zenodo arşivleri 2.202 dosyanın hepsinde boyut ve CRC32 olarak aynı.
 
 ## 5. Aktif öğrenme döngüsü
