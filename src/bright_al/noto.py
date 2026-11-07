@@ -102,10 +102,12 @@ def proxy_cost(cfg: dict) -> int:
 
 
 def zero_shot_test(model: torch.nn.Module, store: TileStore, manifest: SplitManifest, device: torch.device,
-                   aggregator: Aggregator, workers: int = 2) -> dict:
-    """Building metrics of the untrained model on the Noto test tiles: the baseline of the worsening check."""
+                   aggregator: Aggregator, workers: int = 2, predictions_csv: str | Path | None = None) -> dict:
+    """Building metrics of the untrained model on the Noto test tiles, the worsening baseline; optionally saves its predictions."""
     from .splits import TEST
     res = evaluate(model, store, manifest.tiles(TEST), manifest, device, amp=False, workers=workers, log_every=0)
+    if predictions_csv is not None:
+        pd.DataFrame(res.buildings, columns=BUILDING_COLUMNS).to_csv(predictions_csv, index=False)   # only test tiles were evaluated
     return res.building_metrics(TEST, aggregator)
 
 
@@ -143,6 +145,11 @@ def decide_option(frame: pd.DataFrame, column: str, default, alternative, seeds=
     means = _round_means(frame, seeds, **fixed).reset_index()
     scores = {v: float(means.loc[means[column] == v, "recall"].iloc[0]) for v in (default, alternative)}
     return {column: prefer_cheaper(scores, [default, alternative]), "scores": scores}
+
+
+def decision_frame(table: pd.DataFrame, method: str) -> pd.DataFrame:
+    """An aggregation table as decide_option's input: round-2 destroyed recall under the frozen aggregation method."""
+    return table.assign(round=DECISION_ROUND, recall_destroyed=table[f"recall_{method}"])
 
 
 def worsening(frame: pd.DataFrame, zero_shot: dict, **setting) -> list[dict]:

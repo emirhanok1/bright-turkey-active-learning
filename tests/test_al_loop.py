@@ -154,6 +154,39 @@ def test_rounds_record_the_loss_curve_and_the_fit_on_exactly_the_labelled_buildi
     assert result["n_buildings"] == 6                                                 # the test metrics stay on the test tiles
 
 
+def test_the_labelled_tiles_buildings_are_scored_as_opened_and_never_opened(tmp_path):
+    data = make_data(tmp_path / "data")
+    make_run(tmp_path / "data", tmp_path / "out", data).run()
+    arm_dir = tmp_path / "out" / "t_s0" / "entropy"
+    frame = data[2].frame
+    labelled = frame.loc[np.load(arm_dir / "labelled_r2.npy")]
+    opened, unopened = (pd.read_csv(arm_dir / f"{k}_buildings_r2.csv") for k in ("labelled", "unopened"))
+
+    def keys(d):
+        return set(zip(d.tile, d.ann_id))
+
+    assert keys(opened) == keys(labelled)
+    assert keys(unopened) == keys(frame[frame.tile.isin(labelled.tile)]) - keys(labelled) and len(unopened) > 0
+    assert set(unopened.split) == {"pool"}
+
+    result = json.loads((arm_dir / "result_r2.json").read_text())
+    assert result["unopened_n_buildings"] == len(unopened) and result["labelled_n_buildings"] == len(opened)
+    pred = unopened[["p_intact", "p_damaged", "p_destroyed"]].to_numpy().argmax(1) + 1
+    for c, name in ((1, "intact"), (3, "destroyed")):
+        expected = ((unopened.label == c) & (pred == c)).sum() / (unopened.label == c).sum()
+        assert result[f"unopened_recall_{name}"] == pytest.approx(expected)              # own recomputation
+
+
+def test_a_whole_pool_round_has_no_unopened_buildings_and_still_finishes(tmp_path):
+    data = make_data(tmp_path / "data")
+    cfg = dataclasses.replace(config(tmp_path / "data", tmp_path / "out"), arms=("random",), budgets_abs=(2, 24))
+    ActiveLearningRun(cfg, *data, factory, ce, torch.device("cpu"), {"git_commit": "test"}).run()
+    arm_dir = tmp_path / "out" / "t_s0" / "random"
+    result = json.loads((arm_dir / "result_r1.json").read_text())
+    assert (result["labelled_n_buildings"], result["unopened_n_buildings"]) == (24, 0)
+    assert pd.read_csv(arm_dir / "unopened_buildings_r1.csv").empty
+
+
 def test_measuring_the_fit_does_not_change_training_even_if_it_consumed_every_rng(tmp_path, monkeypatch):
     data = make_data(tmp_path / "data")
     make_run(tmp_path / "data", tmp_path / "a", data).run()

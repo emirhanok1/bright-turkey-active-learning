@@ -90,6 +90,16 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 - **Aktarım kararı verildi (P1, 4 Kasım):** Ortalama olasılık kaldı. Bina etiketli karolardaki 6.970 binada makro F1: ortalama 0,3052, çoğunluk 0,3052, ağırlıklı 0,3050. **Sınırlılık:** Noto'yu görmemiş model yıkılmış ve hasarlı binaların hiçbirini bulamadı, bu yüzden karşılaştırmanın ayırt edici gücü yok. Kural gereği varsayılan kaldı.
 - **Aktarımın yeniden sınanması (Emirhan onayladı, 6 Kasım; sonuçlar görülmeden yazıldı):** Izgarada (E, ρ) seçildikten sonra, o ayarın 3 tohumunun 3. turdaki Noto test bina tahminlerinde üç yöntem karşılaştırılır. Ölçüt, bina düzeyi makro F1'in 3 tohum ortalaması; bir seçenek ortalama olasılığı en az 1 puan geçmezse ortalama olasılık kalır. Ek GPU gerekmez (`noto.aggregation_table`, `noto.retest_aggregation`). Izgaranın kendisi ortalama olasılıkla değerlendirilir; arka plan ve kayıp ağırlığı kararları bu yeniden sınamanın sonucuyla verilir.
 - **Eşik gerekçesi:** 2 puan, Noto testindeki 169 yıkılmış binada binom belirsizliğinin altında kalan farkların karar değiştirmemesi için konuldu. Eşitlikte daha ucuz ya da varsayılan seçenek seçilir.
+- **Izgara ve aktarım kararı verildi (7 Kasım, Emirhan onayladı): E = 2, ρ = 0,5, aktarım ağırlıklı oy.**
+  - 3 tohum ortalaması yıkılmış recall (E; ρ): (2; 0) %3,55, (2; 0,5) %7,30, (5; 0) %8,09, (5; 0,5) %5,13, (10; 0) %3,35, (10; 0,5) %7,10.
+  - **Sınırlılık:** Ayarlar ayırt edilemedi. Hücre ortalamaları arasındaki en büyük fark 4,73 puan, aynı hücrede tohum farkı ortalama 6,51 puan. (2; 0,5) en iyi olduğu için değil, en iyiden 2 puandan az geride kalan ilk hücre olduğu için seçildi; bu, kuralın maliyet kaynaklı eşitlik bozmasıdır.
+  - Aktarım yeniden sınaması, makro F1: ortalama 34,24, çoğunluk 34,31, ağırlıklı 35,52. Ağırlıklı oy 1 puan kuralını geçti.
+  - Kötüleşme kontrolü ortalama olasılıkla temiz. Ağırlıklı oyla karşılaştırma, sıfır örnekli modelin bina tahminleri kaydedilince (arka plan notebook'u) yapılacak.
+- **Arka plan ve kayıp ağırlığı karşılaştırması (7 Kasım; sonuçlar görülmeden yazıldı):** Her iki kolun skoru `aggregation_table`'daki ağırlıklı oy recall'ıdır (`noto.decision_frame`). Varsayılan kolun koşuları ızgaradan gelir; aynı tohumlarla aynı etiketli kümeleri kullandıkları için karşılaştırma eşlidir.
+- **Genelleme tanısının yorumu (7 Kasım; sonuçlar görülmeden yazıldı):** s2'de etiketli binalarda makro F1 %76–99, testte %31–38 çıktı; underfitting yok. Nedeni ayırmak için arka plan koşularında etiketli karolardaki hiç açılmamış binalar ayrı ölçülür. 3. turda, 3 tohum ortalaması, ağırlıklı oyla:
+  - Etiketli − açılmamış makro F1 farkı en az 10 puansa **ezber** var sayılır.
+  - Açılmamış − test makro F1 farkı en az 10 puansa **bölge farkı** var sayılır. İkisi birlikte görülebilir.
+- **Öğrenme oranı, altıncı ayar (Emirhan onayladı, 7 Kasım; sonuçlar görülmeden yazıldı):** Yukarıdaki tanı ezber gösterirse, arka plan ve kayıp ağırlığı kararlarından sonra denenir. Adaylar 1e-4 (varsayılan, BRIGHT) ve 1e-5; seçilen E, ρ, arka plan ve kayıp ağırlığı değişmez; 3 tohum. Ölçüt aynı: 3. turdaki yıkılmış recall'ın 3 tohum ortalaması, ağırlıklı oyla; fark 2 puandan azsa varsayılan kalır. Kötüleşme kontrolü de yapılır. Karar Noto'da verilir, Türkiye etiketleri girmez. Başvuru formu beş ayar saydığı için bu ek, sonuç raporunda ayrıca belirtilir.
 - **Kaynak karolar (P0'da hazırlandı):** `splits/source_tiles.txt`, 1.958 karo. BRIGHT'ın `standard_ML` eğitim ve test listelerinden, Türkiye ve Noto dışında optik görüntüsü Zenodo'da dağıtılan 9 olayın karoları: Bata, Beyrut, Kongo, Haiti, Hawaii, La Palma, Libya, Marshall, Fas. Bunlar hazır modellerin eğitimde gördüğü karolar; amaç unutmayı önlemek. Meksika, Myanmar ve Ukrayna'nın optik görüntüsü dağıtılmıyor ve bina etiketleri yok. Görüntüler ayrı bir Kaggle veri setinde (`bright-v24-sources`); Hugging Face ve Zenodo arşivleri 2.202 dosyanın hepsinde boyut ve CRC32 olarak aynı.
 
 ## 5. Aktif öğrenme döngüsü
@@ -239,7 +249,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 - konfigürasyon hash'i, git commit'i, manifest SHA-256'sı, BRIGHT commit'i, torch sürümü, GPU
 - durum, yıkılmış recall ve diğer ölçütler
 
-**Eğitim tanısı (6 Kasım, s2'den itibaren):** Her tur `train_log_r{r}.json` (20 noktalı kayıp eğrisi) ve `labelled_buildings_r{r}.csv` yazılır; sonuç dosyasına etiketli binalardaki ölçütler (`labelled_*`) eklenir. Amaç underfitting ile overfitting'i ayırt etmektir. Bu kayıtlar seçim kurallarına girmez ve eğitimi değiştirmez.
+**Eğitim tanısı (6 Kasım, s2'den itibaren):** Her tur `train_log_r{r}.json` (20 noktalı kayıp eğrisi) ve `labelled_buildings_r{r}.csv` yazılır; sonuç dosyasına etiketli binalardaki ölçütler (`labelled_*`) eklenir. Amaç underfitting ile overfitting'i ayırt etmektir. Bu kayıtlar seçim kurallarına girmez ve eğitimi değiştirmez. Arka plan notebook'undan itibaren etiketli karolardaki hiç açılmamış binalar da ölçülür (`unopened_buildings_r{r}.csv`, `unopened_*`). Sıfır örnekli modelin test bina tahminleri `zero_shot_test_buildings.csv` dosyasına yazılır.
 
 Kurallar ROADMAP Bölüm 8 ve P0'da.
 

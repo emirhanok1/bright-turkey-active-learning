@@ -42,7 +42,7 @@ def test_a_failed_job_with_undecodable_output_does_not_stop_the_runner(tmp_path)
 
 @needs_bright
 def test_two_real_cli_runs_share_one_output_folder(tmp_path, monkeypatch):
-    """Real children (bright_al.run, BRIGHT U-Net and loss), rho = 0 and 0.5, writing the same experiments.csv."""
+    """Real children (bright_al.run, BRIGHT U-Net and loss), rho = 0 and 0.5 and the background option, writing the same experiments.csv."""
     data, sources, runs = tmp_path / "data", tmp_path / "sources", tmp_path / "runs"
     pool, test = [f"noto-earthquake_{i:08d}" for i in range(3)], ["noto-earthquake_00000003"]
     for t in (*pool, *test):
@@ -60,8 +60,9 @@ def test_two_real_cli_runs_share_one_output_folder(tmp_path, monkeypatch):
     src = Path(__file__).resolve().parents[1] / "src"
     monkeypatch.setenv("PYTHONPATH", str(src))
     jobs = []
-    for rho in (0.0, 0.5):
-        cfg = proxy_config(0, 1, rho, paths, workers=0)
+    option = {"background": "ignore", "aggregation": "weighted", "class_weights": [0.05, 0.69, 0.26]}   # the background notebook
+    for rho, extra in ((0.0, {}), (0.5, {}), (0.5, option)):
+        cfg = proxy_config(0, 1, rho, paths, workers=0, **extra)
         cfg.update(arch="unet", budgets_abs=[2, 4, 6], batch=2, crop=16, tile_size=16, amp_train=False, amp_pool=False)
         path = tmp_path / f"{cfg['experiment']}.yaml"
         path.write_text(yaml.safe_dump(cfg))
@@ -70,7 +71,9 @@ def test_two_real_cli_runs_share_one_output_folder(tmp_path, monkeypatch):
     status = run_jobs(jobs, [0, 1], 300, tmp_path / "logs", poll_s=0.5, log=lambda _: None)
     assert set(status.values()) == {"done"}, status
     frame = rebuild_experiments(runs)
-    assert len(frame) == 6 and sorted(frame.rho.unique()) == [0.0, 0.5] and (frame.status == "done").all()
+    assert len(frame) == 9 and sorted(frame.rho.unique()) == [0.0, 0.5] and (frame.status == "done").all()
+    assert set(frame.background) == {"include", "ignore"} and set(frame.aggregation) == {"mean", "weighted"}
+    assert frame.labelled_macro_f1.notna().all() and {"unopened_macro_f1", "unopened_recall_destroyed"} <= set(frame.columns)
     assert not list(runs.rglob("*.pt")) and not list(runs.glob("*.tmp"))
     table = aggregation_table(runs, (0.05, 0.69, 0.26))              # the notebook's last step, on real saved files
-    assert len(table) == 2 and sorted(table.rho) == [0.0, 0.5] and set(table.seed) == {0}
+    assert len(table) == 3 and sorted(table.rho) == [0.0, 0.5, 0.5] and set(table.seed) == {0}

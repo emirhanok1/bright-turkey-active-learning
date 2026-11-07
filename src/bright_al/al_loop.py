@@ -150,16 +150,19 @@ class ActiveLearningRun:
         return {**stats, "total_batches": total, "n_samples": n_samples}
 
     def _labelled_fit(self, arm: str, r: int, model, labelled: np.ndarray) -> dict:
-        """Under/overfitting check: the test metrics on the labelled buildings (whole tiles, no augmentation). Decides nothing."""
+        """Generalisation check: test metrics on the labelled tiles' opened and never-opened buildings (no augmentation). Decides nothing."""
         t0 = time.perf_counter()
         rows = self.index.frame.loc[labelled]
         opened = set(zip(rows.tile.tolist(), rows.ann_id.tolist()))
         res = evaluate(model, self.store, sorted(set(rows.tile)), self.manifest, self.device,
                        amp=self.cfg.amp_eval, workers=self.cfg.workers, log_every=0)
-        res.buildings = [b for b in res.buildings if (b[0], b[1]) in opened]
-        pd.DataFrame(res.buildings, columns=BUILDING_COLUMNS).to_csv(self._file(arm, "labelled_buildings", r, "csv"), index=False)
-        fit = res.building_metrics(POOL, self.aggregator)
-        return {**{f"labelled_{k}": fit[k] for k in FIT_KEYS}, "labelled_eval_seconds": round(time.perf_counter() - t0, 1)}
+        tile_rows, fit = res.buildings, {}
+        for kind, is_opened in (("labelled", True), ("unopened", False)):
+            res.buildings = [b for b in tile_rows if ((b[0], b[1]) in opened) is is_opened]
+            pd.DataFrame(res.buildings, columns=BUILDING_COLUMNS).to_csv(self._file(arm, f"{kind}_buildings", r, "csv"), index=False)
+            metrics = res.building_metrics(POOL, self.aggregator)
+            fit.update({f"{kind}_{k}": metrics[k] for k in FIT_KEYS})
+        return {**fit, "labelled_eval_seconds": round(time.perf_counter() - t0, 1)}
 
     def _evaluate(self, arm: str, r: int, model, labelled_prev: np.ndarray, train_seconds: float,
                   select_seconds: float) -> None:

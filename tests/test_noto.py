@@ -135,6 +135,29 @@ def test_zero_shot_test_scores_only_test_buildings(tmp_path):
     assert m["n_buildings"] == 3 and m["recall_destroyed"] == 1.0    # T1 is the only test tile
 
 
+def test_zero_shot_test_saves_the_predictions_of_the_test_buildings_only(tmp_path):
+    from bright_al.aggregation import Aggregator
+    from bright_al.noto import zero_shot_test
+    for t in (T1, T2):
+        make_tile(tmp_path, t)
+    csv = tmp_path / "zero_shot.csv"
+    m = zero_shot_test(FixedModel(), TileStore(tmp_path), manifest(), torch.device("cpu"), Aggregator(), workers=0, predictions_csv=csv)
+    saved = pd.read_csv(csv)
+    assert len(saved) == m["n_buildings"] == 3 and set(saved.tile) == {T1} and set(saved.split) == {"test"}
+    pred = saved[["p_intact", "p_damaged", "p_destroyed"]].to_numpy().argmax(1) + 1
+    assert ((saved.label == 3) & (pred == 3)).sum() / (saved.label == 3).sum() == m["recall_destroyed"]
+
+
+def test_decision_frame_decides_on_the_frozen_aggregation_method():
+    from bright_al.noto import decide_option, decision_frame
+    table = pd.DataFrame([{"run_id": f"{bg}_{s}", "seed": s, "epochs": 2, "rho": 0.5, "background": bg, "loss_weighted": False,
+                           "recall_mean": mean, "recall_weighted": weighted}
+                          for bg, mean, weighted in (("include", 0.50, 0.10), ("ignore", 0.10, 0.12)) for s in (0, 1, 2)])
+    d = decide_option(decision_frame(table, "weighted"), "background", "include", "ignore", epochs=2, rho=0.5)
+    assert d["background"] == "ignore" and d["scores"] == pytest.approx({"include": 0.10, "ignore": 0.12})   # exactly 2 points
+    assert decide_option(decision_frame(table, "mean"), "background", "include", "ignore", epochs=2, rho=0.5)["background"] == "include"
+
+
 def saved_run(root, seed, truth_a=3, epochs=5, rho=0.0):
     """A finished run's files: building A's mean says intact and its votes say destroyed; building B is intact for all."""
     from bright_al.evaluate import BUILDING_COLUMNS
