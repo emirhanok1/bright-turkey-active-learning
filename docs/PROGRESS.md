@@ -241,3 +241,8 @@
   - Etiketli binalarda AUC 0,92, testte 0,59. Ağ hiç eğitilmeden doğrusal sınıflandırıcıda da aynı açık var; açık yalnız tam ağın ezberinden gelmiyor, etiketli verinin kendisinden de geliyor.
   - Tam ince ayar her tohumda daha iyi (fark −0,085 / −0,054 / −0,017). Etiket artınca AUC yine artmıyor: 0,572 → 0,572 → 0,587.
   - Kural gereği yeni eğitim rejimi denenmez. Öğrenme oranı denemesinin kodu yazıldı: `lr` ayarı, varsayılan 1e-4. Eski koşuların ayar özeti değişmedi (63 kayıtta doğrulandı). Testler: 139 geçti; 9 bilerek bozmanın hepsi yakalandı.
+- **8 Kas 2026:** Kayıp ağırlığı koşusu bitti (`emirhan71/notebook5747b08583`, 1,44 saat, commit `af5b87b`, `outputs/p1_noto_loss/`). 27 skor bağımsız olarak yeniden hesaplandı, sapma yok. Donmuş test çıktısı indirildi (`outputs/p1_noto_frozen/`); kaydedilen özelliklerden yerelde yeniden hesaplanan karar aynı (0,5867 / Kaggle 0,5866).
+  - **Karar (Emirhan onayladı): kayıpta sınıf ağırlığı kullanılmaz.** Recall %13,41 / %13,21; bootstrap −0,36 [−5,16; 3,77]. Bazı yardımcı ölçütlerde ağırlıklı biraz önde (sabit oranda recall %29,19 / %26,43), kural varsayılanı seçti.
+  - Tanı "kayba dahil" ayarında da aynı: açılmamış binalarda `noto_0202` içinde recall %77, AUC 0,91; diğer bloklarda %16, 0,72.
+  - Sıradaki: `notebooks/p1_noto_lr.ipynb` (öğrenme oranı 1e-5), protokoldeki son Noto adımı.
+  - Form (repo dışında): U2AL hâlâ yayımlanmamış. Bai vd. (2024) kaynağına arXiv DOI'si eklendi; yöntem bölümünde bir virgül düzeltildi. Atıf, DOI, uzunluk ve eşleşme kontrolleri temiz.

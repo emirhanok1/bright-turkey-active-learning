@@ -100,6 +100,11 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
   - Karo bootstrap'ı (5.000; yok say − dahil): −3,18 puan, %95 aralık [−8,46; −0,69].
   - Yardımcı ölçütler aynı yönde: yıkılmış AUC 0,64 / 0,60, sabit oranda recall %26,43 / %23,27, piksel mIoU 41,26 / 20,20.
   - Kötüleşme kontrolü ağırlıklı oyla iki seçenekte de temiz (eğitilmemiş model: recall 0, makro F1 30,95).
+- **Kayıp ağırlığı kararı verildi (8 Kasım, Emirhan onayladı): ağırlıksız (varsayılan) kalır.**
+  - 3. turda ağırlıklı oyla yıkılmış recall, 3 tohum ortalaması: ağırlıksız %13,41, ağırlıklı %13,21 (20,71 / 14,79 / 4,14).
+  - Karo bootstrap'ı (ağırlıklı − ağırlıksız): −0,36 puan, %95 aralık [−5,16; 3,77].
+  - Yardımcı ölçütler: AUC 0,639 / 0,635, sabit oranda recall %26,43 / %29,19, makro F1 35,52 / 36,01, mIoU 41,26 / 41,88. Kötüleşme kontrolü temiz.
+  - Tanı ağırlıklı koşularda (arka plan dahil) da aynı: makro F1 etiketli 86,04, açılmamış 61,18, test 36,01.
 - **Genelleme tanısının sonucu (7 Kasım; yok say koşuları, 3. tur, 3 tohum, ağırlıklı oy):** Makro F1 etiketli 88,63, açılmamış 62,36, test 34,08. Ezber (26,28 puan) ve bölge farkı (28,28 puan) ikisi de var. Öğrenme oranı denemesinin koşulu sağlandı; kayıp ağırlığı kararından sonra yapılır.
 - **Arka plan ve kayıp ağırlığı karşılaştırması (7 Kasım; sonuçlar görülmeden yazıldı):** Her iki kolun skoru `aggregation_table`'daki ağırlıklı oy recall'ıdır (`noto.decision_frame`). Varsayılan kolun koşuları ızgaradan gelir; aynı tohumlarla aynı etiketli kümeleri kullandıkları için karşılaştırma eşlidir.
 - **Genelleme tanısının yorumu (7 Kasım; sonuçlar görülmeden yazıldı):** s2'de etiketli binalarda makro F1 %76–99, testte %31–38 çıktı; underfitting yok. Nedeni ayırmak için arka plan koşularında etiketli karolardaki hiç açılmamış binalar ayrı ölçülür. 3. turda, 3 tohum ortalaması, ağırlıklı oyla:
