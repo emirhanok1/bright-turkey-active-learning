@@ -118,10 +118,14 @@ class ActiveLearningRun:
             np.save(path, labelled.astype(np.int64))
         return np.load(path)
 
+    def _n_samples(self, n_labelled: int) -> int:
+        """Training samples of a round: S = min(cap, E * N_L) in whole batches (protocol section 3)."""
+        return round_samples(n_labelled, self.cfg.epochs, self.cfg.cap, self.cfg.batch)
+
     def _train(self, arm: str, r: int, labelled: np.ndarray, model, opt, scaler, partial: Path) -> dict:
         cfg = self.cfg
         rows = self.index.frame.loc[labelled]
-        n_samples = round_samples(len(labelled), cfg.epochs, cfg.cap, cfg.batch)
+        n_samples = self._n_samples(len(labelled))
         plan = make_plan(rows, n_samples, plan_rng(cfg.train_seed, r), source_tiles=self.source_tiles,
                          rho=cfg.rho, crop=cfg.crop, tile_size=cfg.tile_size)
         opened = rows.groupby("tile").ann_id.apply(frozenset).to_dict()
@@ -180,7 +184,7 @@ class ActiveLearningRun:
         fit = self._labelled_fit(arm, r, model, labelled)
         write_json(self._file(arm, "result", r, "json"), {
             "run_id": cfg.run_id, "experiment": cfg.experiment, "arm": arm, "seed": cfg.seed, "round": r,
-            "n_labelled": int(len(labelled)), "train_samples": round_samples(len(labelled), cfg.epochs, cfg.cap, cfg.batch),
+            "n_labelled": int(len(labelled)), "train_samples": self._n_samples(len(labelled)),
             "epochs": cfg.epochs, "rho": cfg.rho, "background": cfg.background, "aggregation": cfg.aggregation,
             "loss_weighted": cfg.loss_class_weights is not None, "lr": cfg.lr,
             "config_hash": cfg.config_hash(), **{k: self.env.get(k) for k in

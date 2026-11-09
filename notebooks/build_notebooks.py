@@ -598,6 +598,123 @@ print("DECISION:", decision)""",
 ]
 
 
+UPPER_BOUND_PIN = '''SESSION, SESSION_T0, SESSION_FILE = __SESSION__, time.time(), "upper_bound_session.json"
+PREVIOUS = sorted(Path("/kaggle/input").rglob(SESSION_FILE))   # the previous session's output, when attached
+assert len(PREVIOUS) == (SESSION > 1), (f"session {SESSION}: " + ("attach no notebook output" if SESSION == 1 else
+                                        f"attach exactly one notebook output, session {SESSION - 1}'s") + f"; found {PREVIOUS}")
+OUR_REF = json.loads(PREVIOUS[0].read_text())["our_commit"] if PREVIOUS else "main"   # every session runs session 1's code'''
+
+UPPER_BOUND_SESSIONS = 3   # estimate; the log says when one more is needed
+
+
+def p1_upper_bound(n: int) -> list[str]:
+    """Session n of the upper bound: session 1 starts the runs, every later one resumes the previous session's output."""
+    inputs = ("`bright-v24-turkey-noto` **ve** `bright-v24-sources`" if n == 1 else
+              f"`bright-v24-turkey-noto`, `bright-v24-sources` **ve** Your Work → Notebooks → **{n - 1}. oturumun notebook'u** (yalnız o)")
+    return [
+        f"""# P1 · Üst sınır, {n}. oturum: bütün havuzla ince ayar (Türkiye)
+
+Protokol Bölüm 7. Aday havuzundaki 84.668 binanın hepsinin etiketi açılır; 3 epoch, yani 254.004 eğitim örneği (aktif öğrenme turlarındaki gibi yarısı kaynak olay karolarından, ρ = 0,5). 3 tohum (0, 1, 2). Ayarlar Noto'da dondurulanlar: öğrenme oranı 1e-5, arka plan kayba dahil, kayıpta sınıf ağırlığı yok, bina tahmini ağırlıklı oyla. Her epoch sonunda test sonucu yalnız kayıt için tutulur; üst sınır 3. epoch sonundaki modeldir. 1. oturum alt sınırı da (eğitilmemiş model) test binalarında ölçer.
+
+**Süre:** Tohum başına yaklaşık 20 saat eğitim (iki koşu yan yana) ve 45 dakika değerlendirme. Toplam yaklaşık {UPPER_BOUND_SESSIONS} oturum ve 31 kota saati; haftalık kota 30 saat olduğu için iki haftaya yayılır. Her oturum 11 saatte kendiliğinden durur, çıktı kaybolmaz.
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → {inputs}.
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**.
+- Yanlış ya da eksik girdi eklenirse notebook ilk hücrede durur, kota harcamaz.
+
+**Ne yapar:**
+- {"Koşuları başlatır." if n == 1 else f"{n - 1}. oturumun çıktısını kopyalar, 1. oturumdaki kod sürümünü (commit) çeker ve kaldığı yerden devam eder. Ayarı ya da kodu farklı bir devam reddedilir."}
+- Günlüğün sonundaki `NEXT SESSION NEEDED` satırı bir sonraki oturumun gerekip gerekmediğini söyler.
+- Çıktı `/kaggle/working/p1_upper_bound/` altında: `runs/experiments.csv`, her tohum için epoch başına test ve eğitim kümesi tahminleri, son modelin ağırlıkları (`model_final.pth`, RQ3 ve harita için), `zero_shot_test.json`, `zero_shot_test_buildings.csv`, oturum günlüğü `upper_bound_session.json`, koşu günlükleri `logs/`.""",
+        BOOTSTRAP.replace("__WORK__", "/kaggle/working/p1_upper_bound").replace(
+            'OUR_REF = "main"  # the resolved commit is logged below', UPPER_BOUND_PIN.replace("__SESSION__", str(n))),
+        P1_UPPER_BOUND_RUN,
+    ]
+
+
+P1_UPPER_BOUND_RUN = """import datetime
+import torch, yaml
+from bright_al import pilot
+from bright_al.aggregation import Aggregator
+from bright_al.config import RunConfig
+from bright_al.dataset import find_dataset
+from bright_al.models import build, load_checkpoint
+from bright_al.noto import vote_weights, zero_shot_test
+from bright_al.run import load_index
+from bright_al.runlog import rebuild_experiments
+from bright_al.session import Job, run_jobs
+from bright_al.sources import EXPECTED_TILES as SOURCE_EXPECTED
+from bright_al.splits import POOL, SplitManifest
+from bright_al.tiles import TileStore
+from bright_al.upper_bound import EPOCHS, SEEDS, remaining_samples, upper_bound_config
+
+SESSION_H = 11.0          # Kaggle stops a session at 12 h; runs stop in time and resume in the next session
+assert torch.cuda.device_count() == 2, "select the GPU T4 x2 accelerator"
+if PREVIOUS:                                          # the previous session's outputs, copied back to be resumed
+    shutil.copytree(PREVIOUS[0].parent, WORK, dirs_exist_ok=True)
+    print("copied the previous session from", PREVIOUS[0].parent)
+log_file = WORK / SESSION_FILE
+log = json.loads(log_file.read_text()) if log_file.exists() else {"our_commit": our_commit, "sessions": []}
+assert log["our_commit"] == our_commit, "every session must run session 1's code"
+assert len(log["sessions"]) == SESSION - 1, f"session {SESSION} needs session {SESSION - 1}'s output, got one after {len(log['sessions'])} sessions"
+session = {"n": len(log["sessions"]) + 1, "started_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
+log["sessions"].append(session)
+log_file.write_text(json.dumps(log, indent=2))        # written first, so the next session finds it even after a crash
+
+data, sources, ours, runs = pilot.find_data_root(), find_dataset(dict(SOURCE_EXPECTED)), CODE / "ours", WORK / "runs"
+manifest = SplitManifest.load(ours / "splits" / "split_manifest.csv")
+weights = vote_weights(ours / "splits" / "source_pixel_counts.json")
+ckpt = data / "checkpoints" / "ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth"
+paths = {"data": str(data), "bright_root": str(BRIGHT_ROOT), "manifest": str(ours / "splits" / "split_manifest.csv"),
+         "init_checkpoint": str(ckpt), "out": str(runs), "source_tiles": str(ours / "splits" / "source_tiles.txt"),
+         "source_data": str(sources)}
+store = TileStore(data)
+n_pool = len(load_index(manifest, store, runs).ids(POOL))   # builds the index cache once, before the runs need it
+assert n_pool == 84_668, n_pool
+
+if not (WORK / "zero_shot_test.json").exists():       # lower bound: the untrained model, measured once
+    model = build("damageformer", BRIGHT_ROOT)
+    load_checkpoint(model, ckpt)
+    baseline = zero_shot_test(model, store, manifest, torch.device("cuda"), Aggregator("weighted", weights),
+                              workers=max(1, os.cpu_count() - 1), predictions_csv=WORK / "zero_shot_test_buildings.csv")
+    (WORK / "zero_shot_test.json").write_text(json.dumps(baseline, indent=2))
+    del model
+    torch.cuda.empty_cache()
+print("lower bound (zero-shot, weighted vote):", {k: v for k, v in json.loads((WORK / "zero_shot_test.json").read_text()).items()
+                                                   if k in ("recall_destroyed", "recall_damaged", "macro_f1", "n_buildings")})
+
+os.environ["PYTHONPATH"] = str(ours / "src")          # the runs are child processes
+workers, jobs, run_dirs = max(1, os.cpu_count() // 2), [], {}
+for seed in SEEDS:
+    cfg = upper_bound_config(seed, paths, weights, workers)
+    batch = RunConfig.from_dict(cfg).batch
+    path = WORK / "configs" / f"{cfg['experiment']}_s{seed}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(cfg))
+    run_dirs[seed] = runs / path.stem
+    left = remaining_samples(run_dirs[seed], EPOCHS, n_pool, batch)
+    print(f"seed {seed}: {left} training samples left")
+    if left:
+        jobs.append(Job(path.stem, (sys.executable, "-m", "bright_al.run", "--config", str(path), "--upper-bound",
+                                    "--cleanup", "--repo", str(ours)), left))
+budget = SESSION_H * 3600 - (time.time() - SESSION_T0)
+status = run_jobs(jobs, [0, 1], budget, WORK / "logs" / f"session{session['n']}") if jobs else {}
+session.update(status=status, wall_h=round((time.time() - SESSION_T0) / 3600, 2))
+log_file.write_text(json.dumps(log, indent=2))
+print(json.dumps(status, indent=2), f"| session wall {session['wall_h']} h")
+
+frame = rebuild_experiments(runs)                     # the runs have ended: complete and race-free
+print(frame[["run_id", "round", "recall_destroyed", "recall_damaged", "macro_f1", "miou_test", "labelled_macro_f1",
+             "train_seconds", "labelled_eval_seconds"]].to_string(index=False))
+print("model files:", {p.relative_to(runs).as_posix(): f"{p.stat().st_size / 1e9:.2f} GB" for p in sorted(runs.rglob("*.pt*"))})
+left = {seed: remaining_samples(d, EPOCHS, n_pool, batch) for seed, d in run_dirs.items()}
+print("training samples left per seed:", left)
+print("NEXT SESSION NEEDED:", f"yes, session {SESSION + 1}" if any(left.values()) else "no")"""
+
+
 NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE,
              "p0_sources_prep": P0_SOURCES_PREP,
              "p1_noto_aggregation": P1_NOTO_AGGREGATION,
@@ -605,6 +722,7 @@ NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RE
              "p1_noto_frozen": P1_NOTO_FROZEN,
              "p1_noto_loss": P1_NOTO_LOSS,
              "p1_noto_lr": P1_NOTO_LR,
+             **{f"p1_upper_bound_{n}": p1_upper_bound(n) for n in range(1, UPPER_BOUND_SESSIONS + 1)},
              **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)}}
 
 if __name__ == "__main__":

@@ -82,6 +82,8 @@ PROXY_EPOCHS, PROXY_RHOS, PROXY_SEEDS = (2, 5, 10), (0.0, 0.5), (0, 1, 2)
 DECISION_ROUND = 2                      # third round, N_L = 2,540
 TRAINING_MARGIN = 0.02                  # destroyed recall: a costlier or non-default option needs 2 points more
 RUN_KEYS = ("run_id", "seed", "epochs", "rho", "background", "loss_weighted", "lr")
+# Decisions frozen on the proxy (protocol section 4, 7-9 Nov 2026); the Türkiye runs take them as they are
+FROZEN = {"epochs": 2, "rho": 0.5, "background": "include", "aggregation": "weighted", "loss_class_weights": None, "lr": 1e-5}
 
 
 def proxy_config(seed: int, epochs: int, rho: float, paths: dict, *, aggregation: str = DEFAULT_METHOD,
