@@ -51,7 +51,7 @@ class RunConfig:
     amp_eval: bool = False
     workers: int = 2
     checkpoint_every: int = 500    # batches between mid-round checkpoints
-    lr: float = DEFAULT_LR         # AdamW learning rate; 1e-5 only in the P1 sixth setting
+    lr: float = DEFAULT_LR         # AdamW learning rate; P1 chose 1e-5 (9 Nov), so Türkiye runs pass lr=1e-5 explicitly
     run_id: str = field(default="")
 
     def __post_init__(self):

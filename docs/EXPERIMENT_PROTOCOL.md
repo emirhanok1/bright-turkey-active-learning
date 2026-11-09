@@ -36,7 +36,7 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
 |---|---|---|
 | Model | DamageFormer. Başlangıç: `ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth`, katı (strict) yükleme | ROADMAP Bölüm 3. U-Net yalnız zero-shot kontrol olarak raporlanır |
 | Kayıp | BRIGHT kaybı: hasar CE + 0,75 × hasar Lovász + konum CE + 0,5 × konum Lovász. Dört terimde de 255 yok sayılır. Konum hedefi hasar maskesinden türetilir. Hasar CE'sine sınıf ağırlığı P1'de seçilir (Bölüm 4) | BRIGHT'ın hasar CE teriminde `ignore_index` yok; maskeli eğitimde şart. BRIGHT sınıf ağırlığı kullanmıyor |
-| Optimizer | AdamW, öğrenme oranı 1e-4, ağırlık azaltma 5e-3, sabit öğrenme oranı | BRIGHT'ın one-shot ince ayar betiğiyle aynı (zamanlayıcı yok) |
+| Optimizer | AdamW, öğrenme oranı 1e-5 (P1 kararı, 9 Kasım; ızgara, arka plan ve kayıp ağırlığı koşuları 1e-4 ile yapıldı), ağırlık azaltma 5e-3, sabit öğrenme oranı | BRIGHT'ın one-shot ince ayar betiğiyle aynı (zamanlayıcı yok); öğrenme oranı Bölüm 4'teki kuralla seçildi |
 | Turlar arası | Model, optimizer ve AMP ölçekleyicisi bir önceki turdan devam eder (warm-start) | ROADMAP Bölüm 3 |
 | Hassasiyet | Eğitim ve havuz tahmini fp16 (AMP); test değerlendirmesi fp32 | F2: fp16 eğitimi 2,9 kat hızlı. Bina etiketleri fp32 ile %99,95 aynı. Birincil ölçüt F2'deki alt sınırla aynı hassasiyette ölçülür |
 | Batch ve kırpıntı | Batch 4, gradyan biriktirme yok; kırpıntı 640 × 640 | F2: batch 8 belleğe sığmıyor. Biriktirme örnek başına maliyeti ve BatchNorm istatistiklerini değiştirmez; eğitim miktarı örnek sayısıyla tanımlanır |
@@ -105,6 +105,12 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
   - Karo bootstrap'ı (ağırlıklı − ağırlıksız): −0,36 puan, %95 aralık [−5,16; 3,77].
   - Yardımcı ölçütler: AUC 0,639 / 0,635, sabit oranda recall %26,43 / %29,19, makro F1 35,52 / 36,01, mIoU 41,26 / 41,88. Kötüleşme kontrolü temiz.
   - Tanı ağırlıklı koşularda (arka plan dahil) da aynı: makro F1 etiketli 86,04, açılmamış 61,18, test 36,01.
+- **Öğrenme oranı kararı verildi (9 Kasım, Emirhan onayladı): 1e-5.**
+  - 3. turda ağırlıklı oyla yıkılmış recall, 3 tohum ortalaması: 1e-4 %13,41 (18,93 / 17,75 / 3,55), 1e-5 %16,17 (20,71 / 17,75 / 10,06). Fark 2,76 puan, kuralın eşiği 2 puan.
+  - Karo bootstrap'ı (1e-5 − 1e-4): 2,16 puan, %95 aralık [−6,19; 7,97]. Fark gürültü içinde ve büyük kısmı s2'den geliyor; kural sonuçlardan önce yazıldığı için karar kuralındır.
+  - Yardımcı ölçütler aynı yönde: AUC 0,639 / 0,663, sabit oranda recall %26,43 / %27,61, makro F1 35,52 / 36,72, piksel mIoU 41,26 / 42,03 (üç turda da 1e-5 yüksek). Kötüleşme kontrolü temiz.
+  - Tanı: ezber azaldı, bölge farkı sürüyor. Makro F1 etiketli 67,82, açılmamış 57,02, test 36,72 (farklar 10,80 ve 20,30). Açılmamış binalarda `noto_0202` dışındaki bloklarda yıkılmış recall %13,69. Izgara koşuları etiketli binaların tahminlerini kaydetmediği için 1e-4 tarafında birebir eş yok; tek ayarı farklı iki koşu benzer farkları veriyor: yok say 26,28 / 28,28, kayıp ağırlıklı 24,85 / 25,18.
+  - Noto'daki ayar kararları tamamlandı: E = 2, ρ = 0,5, aktarım ağırlıklı oy, arka plan kayba dahil, kayıp ağırlıksız, öğrenme oranı 1e-5. Koddaki varsayılan 1e-4 kalır (eski koşuların ayar özetleri değişmesin diye); Türkiye koşularında `lr=1e-5` açıkça yazılır.
 - **Genelleme tanısının sonucu (7 Kasım; yok say koşuları, 3. tur, 3 tohum, ağırlıklı oy):** Makro F1 etiketli 88,63, açılmamış 62,36, test 34,08. Ezber (26,28 puan) ve bölge farkı (28,28 puan) ikisi de var. Öğrenme oranı denemesinin koşulu sağlandı; kayıp ağırlığı kararından sonra yapılır.
 - **Arka plan ve kayıp ağırlığı karşılaştırması (7 Kasım; sonuçlar görülmeden yazıldı):** Her iki kolun skoru `aggregation_table`'daki ağırlıklı oy recall'ıdır (`noto.decision_frame`). Varsayılan kolun koşuları ızgaradan gelir; aynı tohumlarla aynı etiketli kümeleri kullandıkları için karşılaştırma eşlidir.
 - **Genelleme tanısının yorumu (7 Kasım; sonuçlar görülmeden yazıldı):** s2'de etiketli binalarda makro F1 %76–99, testte %31–38 çıktı; underfitting yok. Nedeni ayırmak için arka plan koşularında etiketli karolardaki hiç açılmamış binalar ayrı ölçülür. 3. turda, 3 tohum ortalaması, ağırlıklı oyla:

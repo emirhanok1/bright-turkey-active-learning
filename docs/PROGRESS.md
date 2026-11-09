@@ -9,7 +9,7 @@
 | F4 Proje yönetimi | Bitti (onaylandı) | 3 Kas | `project_management.md`. Kurumda altyapı yok; yeni proje çıktısı yüksek lisans tez önerisi |
 | F5 Form metinleri | Bitti (onaylandı) | 3 Kas | Bütün bölümler ve özet onaylandı; tam taslak `basvuru/2209-A_taslak_tam.docx` (repo dışında) |
 | F6 Revizyon ve kalite kontrolü | Devam ediyor | 3 Kas – | Kaynak doğrulama tablosu hazır; hakem okuması düzeltmeleri işlendi. Kalan: U2AL'a 9 Kasım civarında yeniden bakmak, danışman kararı |
-| F7 TYBS | Hazırlık bitti | 3 Kas – | Giriş rehberi ve düz metinler `basvuru/` altında; girişi Emirhan yapar. Son gün 11 Kas 17:30 (danışman onayı dahil) |
+| F7 TYBS | Girildi, danışman onayı bekliyor | 3 Kas – | Form 8 Kasım'da girildi ve kaydedildi. Kalan: danışman bilgileri ve danışman onayı. Son gün 11 Kas 17:30 |
 | F8 E-imza | Bekliyor | 16–23 Kas | |
 
 ## Günlük
@@ -246,3 +246,8 @@
   - Tanı "kayba dahil" ayarında da aynı: açılmamış binalarda `noto_0202` içinde recall %77, AUC 0,91; diğer bloklarda %16, 0,72.
   - Sıradaki: `notebooks/p1_noto_lr.ipynb` (öğrenme oranı 1e-5), protokoldeki son Noto adımı.
   - Form (repo dışında): U2AL hâlâ yayımlanmamış. Bai vd. (2024) kaynağına arXiv DOI'si eklendi; yöntem bölümünde bir virgül düzeltildi. Atıf, DOI, uzunluk ve eşleşme kontrolleri temiz.
+- **8 Kas 2026 (öğleden sonra):** Başvuru TYBS'ye girildi ve kaydedildi; sunucudaki metinler kaynak dosyalarla karşılaştırıldı. Kalan: danışman bilgileri ve danışman onayı (son gün 11 Kasım 17:30). Word taslağı TYBS'deki son hâle göre yeniden üretildi.
+- **9 Kas 2026:** Öğrenme oranı koşusu bitti (`emirhan71/notebooka647d44e2f`, 1,60 saat, commit `6b0a15f`, `outputs/p1_noto_lr/`). 27 skor bağımsız olarak yeniden hesaplandı, sapma yok; bilerek bozulan etiket yakalandı. Etiketli kümeler önceki koşularla aynı; eğitimi etkileyen tek fark öğrenme oranı.
+  - **Karar (Emirhan onayladı): öğrenme oranı 1e-5.** Recall %13,41 / %16,17 (fark 2,76, eşik 2). Bootstrap 2,16 [−6,19; 7,97]; fark gürültü içinde, büyük kısmı s2'den. AUC, sabit oranda recall, makro F1 ve mIoU aynı yönde; kötüleşme kontrolü temiz.
+  - **Tanı:** Ezber azaldı (etiketli − açılmamış makro F1 10,80; 1e-4'te 25–26), bölge farkı sürüyor (açılmamış − test 20,30). `noto_0202` dışındaki açılmamış bloklarda yıkılmış recall %13,69. Asıl sorun etiketlerin coğrafi dağılımı; Türkiye'de çeşitlilik kolu bunu sınayacak.
+  - Noto'daki ayar kararları tamamlandı (protokol Bölüm 4). Sıradaki: üst sınır koşusu için oturumlar arası devam kodu.
