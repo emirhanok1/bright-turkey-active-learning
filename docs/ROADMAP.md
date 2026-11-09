@@ -144,11 +144,12 @@ F4'te iş paketleri bu ayrıma göre kurulur. Asgari plan iş paketlerinin çeki
 
 ### Karar kuralı ve raporlama
 - İki strateji rastgeleyle karşılaştırıldığı için güven aralıkları Bonferroni düzeltmesiyle %97,5 düzeyinde hesaplanır.
-- **Karar kuralı:** Bir strateji için H1 ancak iki koşul birlikte sağlanırsa "desteklendi" denir. Aksi halde "desteklenmedi" denir. Her iki durumda da etki büyüklüğü (yüzde puan) verilir.
+- **Karar kuralı:** Bir strateji için H1 ancak üç koşul birlikte sağlanırsa "desteklendi" denir. Aksi halde "desteklenmedi" denir. Her iki durumda da etki büyüklüğü (yüzde puan) verilir.
   - (a) Tohum ortalamalı Δ'nın %97,5 blok bootstrap güven aralığının alt sınırı sıfırın üstünde.
   - (b) Δ bütün tohumlarda pozitif.
+  - (c) Stratejinin yıkılmış kesinliği, tohum ortalamasıyla, rastgele kolunkinden en fazla 3 puan düşük (danışman revizyonu, 9 Kasım; ana deneyden önce eklendi, `EXPERIMENT_PROTOCOL.md` Bölüm 7).
 
-  Koşul (b), bootstrap'ın yakalamadığı eğitim rastgeleliğini karara katar.
+  Koşul (b), bootstrap'ın yakalamadığı eğitim rastgeleliğini karara katar. Koşul (c), recall artışının yanlış alarm pahasına elde edilmesini dışlar.
 - **Ek raporlar:** AULC (%1–%5), karışıklık matrisleri, her tohumun eğrisi.
 
 ### Yeterlilik ölçütleri
