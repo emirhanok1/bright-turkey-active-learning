@@ -8,7 +8,7 @@
 | F3 Deney protokolü | Bitti (onaylandı) | 3 Kas | `EXPERIMENT_PROTOCOL.md`; GPU saatleri `scripts/estimate_gpu_hours.py` |
 | F4 Proje yönetimi | Bitti (onaylandı) | 3 Kas | `project_management.md`. Kurumda altyapı yok; yeni proje çıktısı yüksek lisans tez önerisi |
 | F5 Form metinleri | Bitti (onaylandı) | 3 Kas | Bütün bölümler ve özet onaylandı; tam taslak `basvuru/2209-A_taslak_tam.docx` (repo dışında) |
-| F6 Revizyon ve kalite kontrolü | Devam ediyor | 3 Kas – | Kaynak doğrulama tablosu hazır; hakem okuması düzeltmeleri işlendi. Kalan: U2AL'a 9 Kasım civarında yeniden bakmak, danışman kararı |
+| F6 Revizyon ve kalite kontrolü | Devam ediyor | 3 Kas – | Kaynak doğrulama tablosu hazır; hakem okuması düzeltmeleri işlendi. U2AL 9 Kasım'da yeniden tarandı, yayımlanmamış. Kalan: danışman kararı |
 | F7 TYBS | Girildi, danışman onayı bekliyor | 3 Kas – | Form 8 Kasım'da girildi ve kaydedildi. Kalan: danışman bilgileri ve danışman onayı. Son gün 11 Kas 17:30 |
 | F8 E-imza | Bekliyor | 16–23 Kas | |
 
@@ -251,3 +251,4 @@
   - **Karar (Emirhan onayladı): öğrenme oranı 1e-5.** Recall %13,41 / %16,17 (fark 2,76, eşik 2). Bootstrap 2,16 [−6,19; 7,97]; fark gürültü içinde, büyük kısmı s2'den. AUC, sabit oranda recall, makro F1 ve mIoU aynı yönde; kötüleşme kontrolü temiz.
   - **Tanı:** Ezber azaldı (etiketli − açılmamış makro F1 10,80; 1e-4'te 25–26), bölge farkı sürüyor (açılmamış − test 20,30). `noto_0202` dışındaki açılmamış bloklarda yıkılmış recall %13,69. Asıl sorun etiketlerin coğrafi dağılımı; Türkiye'de çeşitlilik kolu bunu sınayacak.
   - Noto'daki ayar kararları tamamlandı (protokol Bölüm 4). Sıradaki: üst sınır koşusu için oturumlar arası devam kodu.
+  - **Literatür:** U2AL hâlâ yayımlanmamış (Crossref, OpenAlex, arXiv; Hertel'in dizinlerdeki son makalesi Eylül 2025). Yeni iki ilgili çalışma bulundu, ikisi de aktif öğrenme değil: HASTE (Robinson vd., arXiv 2607.11838; az etiketle donmuş özellik ve lojistik regresyon, xBD) ve Cioppa vd. (arXiv 2610.13857; hasar tespiti derleme bölümü, görülmemiş olaya genellemeyi açık sorun sayıyor).
