@@ -11,6 +11,7 @@ import numpy as np
 
 N_RESAMPLES, BOOTSTRAP_SEED = 10_000, 0
 DESTROYED = 3
+MAX_PRECISION_DROP = 0.03        # H1 condition (c): 3 percentage points (EXPERIMENT_PROTOCOL section 7)
 
 
 @dataclass(frozen=True)
@@ -79,10 +80,62 @@ def _compare(counts: UnitCounts, arm: str, baseline: str, level: float, threshol
     return Comparison(float(per_seed.mean()), tuple(map(float, per_seed)), float(lower), float(upper), level, supported)
 
 
-def h1(counts: UnitCounts, arm: str, baseline: str = "random", n_comparisons: int = 2,
-       weights: np.ndarray | None = None) -> Comparison:
-    """Supported iff the Bonferroni-corrected (95 % / n) lower bound > 0 and the difference is > 0 in every seed."""
+def h1_recall(counts: UnitCounts, arm: str, baseline: str = "random", n_comparisons: int = 2,
+              weights: np.ndarray | None = None) -> Comparison:
+    """H1 conditions (a) and (b): the Bonferroni-corrected (95 % / n) lower bound > 0 and the difference > 0 in
+    every seed. Not the H1 decision on its own; h1() adds the precision condition (c)."""
     return _compare(counts, arm, baseline, 1 - 0.05 / n_comparisons, 0.0, weights)
+
+
+def precision(truth, preds, cls: int = DESTROYED) -> np.ndarray:
+    """Pooled precision per seed on the whole test set, (S,): correct calls of cls / calls of cls; NaN if none."""
+    truth, preds = np.asarray(truth), np.atleast_2d(preds)
+    if preds.shape[1] != truth.size:
+        raise ValueError(f"{preds.shape[1]} predictions for {truth.size} buildings")
+    called = (preds == cls).sum(axis=1)
+    correct = ((preds == cls) & (truth == cls)).sum(axis=1)
+    return np.where(called > 0, correct / np.maximum(called, 1), np.nan)
+
+
+@dataclass(frozen=True)
+class PrecisionCheck:
+    arm: tuple[float, ...]       # per-seed destroyed precision
+    baseline: tuple[float, ...]
+    gap: float                   # seed-mean arm - seed-mean baseline; NaN if a seed made no destroyed call
+    max_drop: float
+    passed: bool
+
+
+def precision_check(truth, arm_preds, baseline_preds, max_drop: float = MAX_PRECISION_DROP) -> PrecisionCheck:
+    """H1 condition (c): seed-mean precision of the arm at most max_drop below the baseline's (boundary passes)."""
+    a, b = precision(truth, arm_preds), precision(truth, baseline_preds)
+    if a.shape != b.shape:
+        raise ValueError("arm and baseline need the same seeds")
+    gap = float(a.mean() - b.mean())
+    passed = bool(np.isfinite(gap) and gap >= -max_drop - 1e-12)    # tolerance: 0.42 - 0.45 is not exactly -0.03
+    return PrecisionCheck(tuple(map(float, a)), tuple(map(float, b)), gap, max_drop, passed)
+
+
+@dataclass(frozen=True)
+class H1Result:
+    recall: Comparison           # conditions (a) and (b)
+    precision: PrecisionCheck    # condition (c)
+
+    @property
+    def supported(self) -> bool:
+        return self.recall.supported and self.precision.passed
+
+
+def h1(unit_of_building, truth, preds: dict[str, np.ndarray], arm: str, baseline: str = "random",
+       n_comparisons: int = 2, max_precision_drop: float = MAX_PRECISION_DROP,
+       weights: np.ndarray | None = None) -> H1Result:
+    """The H1 decision (ROADMAP section 6): supported iff (a), (b) and (c) all hold.
+
+    unit_of_building, truth: (N,) per test building. preds: arm -> (S, N) predicted labels per seed.
+    """
+    counts = unit_counts(unit_of_building, truth, {k: preds[k] for k in (arm, baseline)})
+    return H1Result(h1_recall(counts, arm, baseline, n_comparisons, weights),
+                    precision_check(truth, preds[arm], preds[baseline], max_precision_drop))
 
 
 def h3(counts: UnitCounts, arm: str = "K3", baseline: str = "K2", margin: float = -0.03,

@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from bright_al.stats import (UnitCounts, bootstrap_weights, h1, h3, recall, super_block, unit_counts)
+from bright_al.stats import (UnitCounts, bootstrap_weights, h1, h1_recall, h3, precision, precision_check, recall,
+                             super_block, unit_counts)
 
 
 def test_unit_counts_keep_only_units_with_the_class():
@@ -31,14 +32,14 @@ def counts(arm_hits, base_hits, total):
 
 def test_identical_units_give_a_degenerate_interval():
     c = counts([[6, 6]] * 3, [[4, 4]] * 3, [10, 10])
-    r = h1(c, "arm")
+    r = h1_recall(c, "arm")
     assert (r.delta, r.lower, r.upper, r.level) == pytest.approx((0.2, 0.2, 0.2, 0.975))
     assert r.supported
 
 
 def test_one_negative_seed_blocks_support_even_with_a_positive_interval():
     c = counts([[6, 6], [6, 6], [3, 3]], [[4, 4]] * 3, [10, 10])   # per-seed deltas +0.2, +0.2, -0.1
-    r = h1(c, "arm")
+    r = h1_recall(c, "arm")
     assert r.lower == pytest.approx(0.1) and r.per_seed == pytest.approx((0.2, 0.2, -0.1))
     assert not r.supported
 
@@ -49,7 +50,7 @@ def test_bootstrap_distribution_matches_enumeration():
     w = bootstrap_weights(2, 10_000, seed=0)
     freq = {k: np.mean((w[:, 0] == k)) for k in (0, 1, 2)}           # copies of A: 1/4, 1/2, 1/4
     assert freq[2] == pytest.approx(0.25, abs=0.02) and freq[1] == pytest.approx(0.5, abs=0.02)
-    r = h1(c, "arm", weights=w)
+    r = h1_recall(c, "arm", weights=w)
     assert r.delta == 0.5 and (r.lower, r.upper) == (0.0, 1.0) and not r.supported
 
 
@@ -57,7 +58,7 @@ def test_bonferroni_level_changes_the_lower_bound():
     # 400 hand-made resamples: 8 with delta 0, 384 with 0.5, 8 with 1. 1.25th percentile -> 0; 2.5th -> 0.5.
     w = np.array([[0, 2]] * 8 + [[1, 1]] * 384 + [[2, 0]] * 8)
     c = counts([[1, 0]], [[0, 0]], [1, 1])
-    assert h1(c, "arm", weights=w).lower == 0.0
+    assert h1_recall(c, "arm", weights=w).lower == 0.0
     c3 = UnitCounts(c.units, c.total, {"K3": c.hits["arm"], "K2": c.hits["random"]})
     assert h3(c3, weights=w).lower == 0.5
 
@@ -76,3 +77,67 @@ def test_super_block():
     assert super_block("kahramanmaras_0504") == "kahramanmaras_0202"
     with pytest.raises(ValueError):
         super_block("antakya_13")
+
+
+def test_precision_is_pooled_per_seed_and_nan_without_calls():
+    truth = np.array([3, 3, 1, 1, 2])
+    preds = np.array([[3, 1, 3, 1, 1],      # 1 of 2 destroyed calls correct
+                      [3, 3, 1, 1, 3],      # 2 of 3
+                      [1, 1, 1, 1, 1]])     # no destroyed call
+    p = precision(truth, preds)
+    assert p[:2] == pytest.approx([0.5, 2 / 3]) and np.isnan(p[2])
+    with pytest.raises(ValueError):
+        precision(truth, np.ones((1, 4), int))
+
+
+def seed(truth, n_correct, n_wrong):
+    """One seed's labels: the first n_correct destroyed buildings and the first n_wrong intact ones called destroyed."""
+    p = np.ones(truth.size, int)
+    p[np.flatnonzero(truth == 3)[:n_correct]] = 3
+    p[np.flatnonzero(truth == 1)[:n_wrong]] = 3
+    return p
+
+
+def test_precision_condition_boundary_is_three_points():
+    truth = np.array([3] * 1000 + [1] * 1000)
+    base = np.stack([seed(truth, 450, 550)] * 2)                              # 0.45
+    exactly = precision_check(truth, np.stack([seed(truth, 420, 580)] * 2), base)
+    assert exactly.gap == pytest.approx(-0.03) and exactly.passed           # exactly 3 points lower passes
+    assert not precision_check(truth, np.stack([seed(truth, 419, 581)] * 2), base).passed
+    assert precision_check(truth, np.stack([seed(truth, 500, 500)] * 2), base).passed
+
+
+def test_precision_condition_averages_seeds_not_pooled_counts():
+    truth = np.array([3] * 20 + [1] * 20)
+    arm = np.stack([seed(truth, 1, 0), seed(truth, 1, 9)])                  # 1.0 and 0.1: mean 0.55, pooled 2/11
+    base = np.stack([seed(truth, 11, 9)] * 2)                                # 0.55
+    r = precision_check(truth, arm, base)
+    assert r.arm == pytest.approx((1.0, 0.1)) and r.gap == pytest.approx(0.0) and r.passed
+
+
+def test_precision_condition_fails_when_a_seed_makes_no_destroyed_call():
+    truth = np.array([3] * 20 + [1] * 20)
+    r = precision_check(truth, np.stack([seed(truth, 5, 0), seed(truth, 0, 0)]), np.stack([seed(truth, 5, 5)] * 2))
+    assert np.isnan(r.gap) and not r.passed
+    with pytest.raises(ValueError):
+        precision_check(truth, np.stack([seed(truth, 5, 0)] * 2), np.stack([seed(truth, 5, 0)] * 3))
+
+
+def test_h1_needs_all_three_conditions():
+    # two units, each with 10 destroyed and 10 intact buildings
+    units = np.repeat(["u0", "u0", "u1", "u1"], 10)
+    truth = np.tile(np.repeat([3, 1], 10), 2)
+
+    def arm(found, false_alarms):
+        p = np.ones(40, int)
+        for start in (0, 20):
+            p[start:start + found] = 3
+            p[start + 10:start + 10 + false_alarms] = 3
+        return np.stack([p, p])
+
+    preds = {"random": arm(4, 0), "good": arm(6, 0), "noisy": arm(6, 5), "worse": arm(3, 0)}
+    good, noisy, worse = (h1(units, truth, preds, a) for a in ("good", "noisy", "worse"))
+    assert good.recall.supported and good.precision.passed and good.supported
+    assert noisy.recall.supported and not noisy.precision.passed and not noisy.supported   # recall bought by alarms
+    assert noisy.precision.gap == pytest.approx(12 / 22 - 1)
+    assert not worse.recall.supported and worse.precision.passed and not worse.supported
