@@ -130,6 +130,39 @@ def test_killed_run_resumes_to_identical_results_and_weights(tmp_path):
     assert not (tmp_path / "b" / "t_s0" / "entropy" / "partial_r2.pt").exists()
 
 
+def test_arms_run_separately_after_round0_match_one_run(tmp_path):
+    # P3 runs round 0 alone, then each arm as its own process (possibly on another GPU, in any order)
+    data = make_data(tmp_path / "data")
+    make_run(tmp_path / "data", tmp_path / "a", data).run()
+    make_run(tmp_path / "data", tmp_path / "b", data).run(round0_only=True)
+    for arm in ("kcenter", "random", "entropy"):
+        make_run(tmp_path / "data", tmp_path / "b", data).run(arms=[arm])
+    assert results(tmp_path / "a") == results(tmp_path / "b")
+    for arm in ("random", "entropy", "kcenter"):
+        np.testing.assert_array_equal(np.load(tmp_path / "a" / "t_s0" / arm / "labelled_r2.npy"),
+                                      np.load(tmp_path / "b" / "t_s0" / arm / "labelled_r2.npy"))
+        sa = torch.load(tmp_path / "a" / "t_s0" / arm / "state_r2.pt", weights_only=True)["model"]
+        sb = torch.load(tmp_path / "b" / "t_s0" / arm / "state_r2.pt", weights_only=True)["model"]
+        assert all(torch.equal(sa[k], sb[k]) for k in sa)
+    assert (tmp_path / "b" / "t_s0" / SHARED / "state_r0.pt").exists()     # kept for the arms; no cleanup here
+
+
+def test_a_later_process_checks_the_config_instead_of_rewriting_it(tmp_path):
+    data = make_data(tmp_path / "data")
+    store, manifest, index = data
+    make_run(tmp_path / "data", tmp_path / "out", data).run(round0_only=True)
+    info = tmp_path / "out" / "t_s0" / "config.json"
+    stamp = info.stat().st_mtime_ns
+    make_run(tmp_path / "data", tmp_path / "out", data).run(arms=["random"])     # same settings and code: resumes
+    assert info.stat().st_mtime_ns == stamp                                     # not written again
+    other = dataclasses.replace(config(tmp_path / "data", tmp_path / "out"), epochs=1)
+    with pytest.raises(RuntimeError, match="resume it with the same ones"):
+        ActiveLearningRun(other, store, manifest, index, factory, ce, torch.device("cpu"), {"git_commit": "test"}).run()
+    with pytest.raises(RuntimeError, match="resume it with the same ones"):
+        ActiveLearningRun(config(tmp_path / "data", tmp_path / "out"), store, manifest, index, factory, ce,
+                          torch.device("cpu"), {"git_commit": "other"}).run(arms=["entropy"])
+
+
 def test_rounds_record_the_loss_curve_and_the_fit_on_exactly_the_labelled_buildings(tmp_path):
     data = make_data(tmp_path / "data")
     make_run(tmp_path / "data", tmp_path / "out", data).run()

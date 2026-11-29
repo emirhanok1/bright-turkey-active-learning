@@ -6,6 +6,7 @@ Every step is idempotent, so a killed run restarts where it stopped:
 """
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -51,14 +52,27 @@ class ActiveLearningRun:
         return self.dir / arm / f"{kind}_r{r}.{ext}"
 
     def run(self, arms: list[str] | None = None, round0_only: bool = False) -> pd.DataFrame:
-        write_json(self.dir / "config.json", {"config_hash": self.cfg.config_hash(), "budgets": self.budgets,
-                                              "n_pool": int(len(self.pool_ids)), **self.env})
+        self._record_config()
         self._round(SHARED, 0)
         if not round0_only:
             for arm in arms or list(self.cfg.arms):
                 for r in range(1, len(self.budgets)):
                     self._round(arm, r)
         return rebuild_experiments(self.dir.parent)
+
+    def _record_config(self) -> None:
+        """Write config.json once. A later process of the same run (another arm, a resumed session) only checks it,
+        so arms started together never write the same file, and other settings or code are refused, not mixed."""
+        path = self.dir / "config.json"
+        info = {"config_hash": self.cfg.config_hash(), "budgets": self.budgets, "n_pool": int(len(self.pool_ids)),
+                **self.env}
+        if not path.exists():
+            write_json(path, info)
+            return
+        old = json.loads(path.read_text(encoding="utf-8"))
+        if (old["config_hash"], old.get("git_commit")) != (info["config_hash"], info.get("git_commit")):
+            raise RuntimeError(f"{self.dir} was started with config {old['config_hash'][:12]} at commit "
+                               f"{old.get('git_commit')}; resume it with the same ones")
 
     def complete(self, arms: list[str] | None = None) -> bool:
         """True when round 0 and every round of every arm has its result file."""

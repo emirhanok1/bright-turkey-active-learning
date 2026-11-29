@@ -43,9 +43,10 @@ def environment(repo: str | Path, manifest_sha256: str) -> dict:
 
 
 def write_json(path: Path, obj: dict) -> None:
-    """Atomic write: a reader never sees half a result file."""
+    """Atomic write: a reader never sees half a result file. The temporary name is per process, so two arms of one
+    run starting together (both write config.json) cannot replace each other's temporary file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(obj, indent=2), encoding="utf-8")
     os.replace(tmp, path)
 
