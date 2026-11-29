@@ -9,51 +9,24 @@ Inputs (run from the repo root; it reads Kaggle outputs, hence -I):
       [--radius 30] [--out outputs/p1_upper_bound/neighbourhood_r30.csv]
 """
 import argparse
-import json
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from bright_al.aggregation import Aggregator  # noqa: E402
 from bright_al.neighbourhood import STRATA, strata  # noqa: E402
+from bright_al.predictions import KEY, last_round, vote_aggregator, zero_shot  # noqa: E402
 
 DESTROYED, INTACT = 3, 1
-KEY = ["tile", "ann_id"]
-
-
-def predict(path: Path, agg: Aggregator) -> pd.DataFrame:
-    df = pd.read_csv(path)
-    df["pred"] = agg.labels(df[["p_intact", "p_damaged", "p_destroyed"]].to_numpy(),
-                            df[["v_intact", "v_damaged", "v_destroyed"]].to_numpy())
-    return df[KEY + ["label", "pred"]]
-
-
-def confusion(df: pd.DataFrame) -> list[list[int]]:
-    return [[int(((df.label == a) & (df.pred == b)).sum()) for b in (1, 2, 3)] for a in (1, 2, 3)]
 
 
 def load_models(root: Path) -> dict[str, list[pd.DataFrame]]:
-    """Model name -> one prediction table per seed, each checked against its saved confusion matrix."""
-    cfgs = sorted((root / "configs").glob("*.yaml"))
-    weights = {tuple(yaml.safe_load(p.read_text(encoding="utf-8"))["class_weights"]) for p in cfgs}
-    if len(weights) != 1:
-        raise RuntimeError(f"runs disagree on vote weights: {weights}")
-    agg = Aggregator("weighted", weights.pop())
-    zero = predict(root / "zero_shot_test_buildings.csv", agg)
-    if confusion(zero) != json.loads((root / "zero_shot_test.json").read_text())["confusion"]:
-        raise RuntimeError("zero-shot labels do not reproduce the saved confusion matrix")
-    seeds = []
-    for run in sorted((root / "runs").glob("*/full")):
-        last = max(run.glob("result_r*.json"), key=lambda p: int(p.stem.split("_r")[1]))
-        df = predict(run / last.name.replace("result", "test_buildings").replace(".json", ".csv"), agg)
-        if confusion(df) != json.loads(last.read_text())["confusion"]:
-            raise RuntimeError(f"{run}: labels do not reproduce the saved confusion matrix")
-        seeds.append(df)
-    return {"zero_shot": [zero], "upper_bound": seeds}
+    """Model name -> one checked prediction table per seed."""
+    agg = vote_aggregator(sorted((root / "configs").glob("*.yaml")))
+    return {"zero_shot": [zero_shot(root, agg)],
+            "upper_bound": [last_round(run, agg) for run in sorted((root / "runs").glob("*/full"))]}
 
 
 def summarise(tables: list[pd.DataFrame], groups: list[str]) -> pd.DataFrame:
