@@ -720,19 +720,22 @@ print("NEXT SESSION NEEDED:", f"yes, session {SESSION + 1}" if any(left.values()
     "__SESSION_LOG__", SESSION_LOG)
 
 
-P3_SESSIONS = 1   # estimate for one seed (about 4-5 h); the log says when one more is needed
+P3_SESSIONS = 1   # estimate: one seed took 5.3 h (29 Nov), two seeds side by side about 8 h; the log says when one more is needed
 
 
-def p3_core(seed: int, n: int) -> list[str]:
-    """Session n of one seed of the P3 core experiment: round 0 on one GPU, then the three arms on both GPUs."""
+def p3_core(seeds: tuple[int, ...], n: int) -> list[str]:
+    """Session n of the P3 core experiment for one or more seeds: their rounds 0 side by side, then every arm of
+    every seed spread over both GPUs. p3_core_s0_1.ipynb ran at c1e3779 (seed 0 alone) and is kept as it ran."""
+    tag = "s" + "".join(map(str, seeds))
     inputs = ("`bright-v24-turkey-noto` **ve** `bright-v24-sources`" if n == 1 else
               f"`bright-v24-turkey-noto`, `bright-v24-sources` **ve** Your Work → Notebooks → **{n - 1}. oturumun notebook'u** (yalnız o)")
+    names = ", ".join(map(str, seeds))
     return [
-        f"""# P3 · Ana deney, tohum {seed}, {n}. oturum: üç kol, %1'den %5'e (Türkiye)
+        f"""# P3 · Ana deney, tohum {names}, {n}. oturum: üç kol, %1'den %5'e (Türkiye)
 
-Protokol Bölüm 5 ve 6. Havuzdan rastgele 847 bina (%1) ile ortak tur 0; sonra rastgele, entropi ve k-center kolları her turda sorgu kadar bina seçer: 847 → 1.693 → 2.540 → 3.387 → 4.233 etiketli bina (%5). Ayarlar Noto'da dondurulanlar: E = 2, ρ = 0,5, öğrenme oranı 1e-5, arka plan kayba dahil, kayıpta sınıf ağırlığı yok, bina tahmini ağırlıklı oyla. Sorgu tohumu {seed}, eğitim tohumu {100 + seed}.
+Protokol Bölüm 5 ve 6. Her tohumda havuzdan rastgele 847 bina (%1) ile ortak tur 0; sonra rastgele, entropi ve k-center kolları her turda sorgu kadar bina seçer: 847 → 1.693 → 2.540 → 3.387 → 4.233 etiketli bina (%5). Ayarlar Noto'da dondurulanlar: E = 2, ρ = 0,5, öğrenme oranı 1e-5, arka plan kayba dahil, kayıpta sınıf ağırlığı yok, bina tahmini ağırlıklı oyla. Sorgu tohumu s, eğitim tohumu 100 + s (s ∈ {{{names}}}).
 
-**Süre:** Tahminen 4–5 saat (kol başına 23.700 eğitim örneği, tur 0 1.692; entropi ve k-center için havuz geçişleri). 11 saatte kendiliğinden durur, çıktı kaybolmaz.
+**Süre:** Tohum 0 tek başına 5,3 saat sürdü (29 Kasım). {len(seeds)} tohum yan yana tahminen {"~8" if len(seeds) == 2 else "5–6"} saat: tur 0'lar iki GPU'da birlikte, sonra {3 * len(seeds)} kol iki GPU'ya dengeli dağılır. 11 saatte kendiliğinden durur, çıktı kaybolmaz.
 
 **Kaggle'da nasıl çalıştırılır:**
 - Accelerator **GPU T4 x2**, **Internet açık**.
@@ -743,13 +746,13 @@ Protokol Bölüm 5 ve 6. Havuzdan rastgele 847 bina (%1) ile ortak tur 0; sonra 
 
 **Ne yapar:**
 - {"Koşuyu başlatır." if n == 1 else f"{n - 1}. oturumun çıktısını kopyalar, 1. oturumdaki kod sürümünü çeker ve kaldığı yerden devam eder."}
-- Tur 0'ı tek GPU'da eğitir; sonra üç kolu iki GPU'ya dağıtır. Model durumları silinmez: %5'teki modeller harita için saklanır (protokol Bölüm 7).
-- Sonuç tablosu, soğuk başlangıç tetikleri (T1, T2) ve günlüğün sonunda `NEXT SESSION NEEDED`.
-- Çıktı `/kaggle/working/p3_core_s{seed}/` altında: `runs/experiments.csv`, her tur için seçilen binalar, test tahminleri ve sonuçlar, oturum günlüğü `p3_session.json`, koşu günlükleri `logs/`.""",
-        BOOTSTRAP.replace("__WORK__", f"/kaggle/working/p3_core_s{seed}").replace(
+- Tohumların tur 0'larını yan yana eğitir; sonra bütün kolları iki GPU'ya dağıtır. Model durumları silinmez (bir tohumun kolları aynı klasörü kullanır).
+- Tohum başına sonuç tablosu, soğuk başlangıç tetikleri (T1, T2) ve günlüğün sonunda `NEXT SESSION NEEDED`.
+- Çıktı `/kaggle/working/p3_core_{tag}/` altında: `runs/experiments.csv`, her tohum ve tur için seçilen binalar, test tahminleri ve sonuçlar, oturum günlüğü `p3_session.json`, koşu günlükleri `logs/`.""",
+        BOOTSTRAP.replace("__WORK__", f"/kaggle/working/p3_core_{tag}").replace(
             'OUR_REF = "main"  # the resolved commit is logged below',
             SESSION_PIN.replace("__SESSION_FILE__", "p3_session.json").replace("__SESSION__", str(n))),
-        P3_RUN.replace("__SEED__", str(seed)),
+        P3_RUN.replace("__SEEDS__", repr(tuple(seeds))),
     ]
 
 
@@ -767,7 +770,7 @@ from bright_al.sources import EXPECTED_TILES as SOURCE_EXPECTED
 from bright_al.splits import POOL, SplitManifest
 from bright_al.tiles import TileStore
 
-SEED, SESSION_H = __SEED__, 11.0   # Kaggle stops a session at 12 h; runs stop in time and resume in the next session
+SEEDS, SESSION_H = __SEEDS__, 11.0   # Kaggle stops a session at 12 h; runs stop in time and resume in the next session
 assert torch.cuda.device_count() == 2, "select the GPU T4 x2 accelerator"
 __SESSION_LOG__
 
@@ -780,37 +783,47 @@ n_pool = len(load_index(manifest, TileStore(data), runs).ids(POOL))   # builds t
 assert n_pool == 84_668, n_pool
 
 os.environ["PYTHONPATH"] = str(ours / "src")          # the runs are child processes
-cfg = p3_config(SEED, paths, vote_weights(ours / "splits" / "source_pixel_counts.json"), max(1, os.cpu_count() // 2))
-rc = RunConfig.from_dict(cfg)
-path = WORK / "configs" / f"{rc.run_id}.yaml"
-path.parent.mkdir(parents=True, exist_ok=True)
-path.write_text(yaml.safe_dump(cfg))
-run_dir, budgets = runs / rc.run_id, rc.budgets(n_pool)
-print("budgets:", budgets)
-cmd = (sys.executable, "-m", "bright_al.run", "--config", str(path), "--repo", str(ours))   # no --cleanup: arms share a folder
+weights, workers, runs_of = vote_weights(ours / "splits" / "source_pixel_counts.json"), max(1, os.cpu_count() // 2), {}
+for seed in SEEDS:
+    cfg = p3_config(seed, paths, weights, workers)
+    rc = RunConfig.from_dict(cfg)
+    path = WORK / "configs" / f"{rc.run_id}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(cfg))
+    cmd = (sys.executable, "-m", "bright_al.run", "--config", str(path), "--repo", str(ours))   # no --cleanup: arms share a folder
+    runs_of[seed] = (rc, runs / rc.run_id, rc.budgets(n_pool), cmd)
+print("budgets:", runs_of[SEEDS[0]][2])
 logs, status = WORK / "logs" / f"session{session['n']}", {}
 
 def left() -> float:
     return SESSION_H * 3600 - (time.time() - SESSION_T0)
 
-if not (run_dir / "shared" / "result_r0.json").exists():          # round 0 once, before any arm reads it
-    status |= run_jobs([Job("round0", cmd + ("--round0-only",), 1)], [0], left(), logs)
-if (run_dir / "shared" / "result_r0.json").exists():
-    jobs = [Job(arm, cmd + ("--arms", arm), arm_cost(run_dir, arm, budgets, rc.epochs, rc.batch)) for arm in rc.arms]
-    status |= run_jobs([j for j in jobs if j.cost], [0, 1], left(), logs)
+def round0_done(seed: int) -> bool:
+    return (runs_of[seed][1] / "shared" / "result_r0.json").exists()
+
+def remaining(seed: int) -> dict:
+    rc, run_dir, budgets, _ = runs_of[seed]
+    return {arm: arm_cost(run_dir, arm, budgets, rc.epochs, rc.batch) for arm in rc.arms}
+
+# rounds 0 side by side, each once before any of its arms reads it; then every arm of every seed on both GPUs
+status |= run_jobs([Job(f"s{s}_round0", runs_of[s][3] + ("--round0-only",), 1) for s in SEEDS if not round0_done(s)],
+                   [0, 1], left(), logs)
+jobs = [Job(f"s{s}_{arm}", runs_of[s][3] + ("--arms", arm), cost) for s in SEEDS if round0_done(s)
+        for arm, cost in remaining(s).items() if cost]
+status |= run_jobs(jobs, [0, 1], left(), logs)
 session.update(status=status, wall_h=round((time.time() - SESSION_T0) / 3600, 2))
 log_file.write_text(json.dumps(log, indent=2))
 print(json.dumps(status, indent=2), f"| session wall {session['wall_h']} h")
 
 frame = rebuild_experiments(runs)                     # the runs have ended: complete and race-free
-print(frame[["arm", "round", "n_labelled", "recall_destroyed", "precision_destroyed", "f1_destroyed", "macro_f1",
+print(frame[["seed", "arm", "round", "n_labelled", "recall_destroyed", "precision_destroyed", "f1_destroyed", "macro_f1",
              "destroyed_in_labelled", "query_destroyed", "train_seconds", "select_seconds"]].to_string(index=False))
 signals = cold_start(frame)
-print(signals.to_string(index=False), "| T2 (needs at least two seeds):", signals.attrs["t2"])
+print(signals.to_string(index=False), "| T2 over these seeds:", signals.attrs["t2"])
 print("model files:", {p.relative_to(runs).as_posix(): f"{p.stat().st_size / 1e9:.2f} GB" for p in sorted(runs.rglob("*.pt"))})
-remaining = {arm: arm_cost(run_dir, arm, budgets, rc.epochs, rc.batch) for arm in rc.arms}
-done = (run_dir / "shared" / "result_r0.json").exists() and not any(remaining.values())
-print("training samples left per arm:", remaining)
+left_per_seed = {s: remaining(s) for s in SEEDS}
+done = all(round0_done(s) and not any(left_per_seed[s].values()) for s in SEEDS)
+print("training samples left per seed and arm:", left_per_seed)
 print("NEXT SESSION NEEDED:", "no" if done else f"yes, session {SESSION + 1}")""".replace("__SESSION_LOG__", SESSION_LOG)
 
 
@@ -823,7 +836,7 @@ NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RE
              "p1_noto_lr": P1_NOTO_LR,
              **{f"p1_upper_bound_{n}": p1_upper_bound(n) for n in range(1, UPPER_BOUND_SESSIONS + 1)},
              **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)},
-             **{f"p3_core_s0_{n}": p3_core(0, n) for n in range(1, P3_SESSIONS + 1)}}
+             **{f"p3_core_s12_{n}": p3_core((1, 2), n) for n in range(1, P3_SESSIONS + 1)}}   # p3_core_s0_1: kept as run
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or NOTEBOOKS:
