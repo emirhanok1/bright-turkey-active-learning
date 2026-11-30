@@ -171,6 +171,31 @@ def f1_scores(conf: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return f1[..., DESTROYED - 1], f1.mean(axis=-1)
 
 
+def auc(score, positive) -> float:
+    """Area under the ROC curve (Mann-Whitney, ties count half); NaN without both classes."""
+    from scipy.stats import rankdata
+
+    score, positive = np.asarray(score, dtype=float), np.asarray(positive, dtype=bool)
+    n_pos, n_neg = int(positive.sum()), int((~positive).sum())
+    if not n_pos or not n_neg:
+        return float("nan")
+    ranks = rankdata(score)
+    return float((ranks[positive].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+
+
+def average_precision(score, positive) -> float:
+    """Average precision over distinct score thresholds (step-wise, as scikit-learn); NaN without positives."""
+    score, positive = np.asarray(score, dtype=float), np.asarray(positive, dtype=bool)
+    if not positive.any():
+        return float("nan")
+    order = np.argsort(-score, kind="mergesort")
+    s, p = score[order], positive[order]
+    last = np.r_[np.flatnonzero(np.diff(s)), s.size - 1]             # end of each run of equal scores
+    tp = np.cumsum(p)[last]
+    precision, recall = tp / (last + 1), tp / p.sum()
+    return float(np.sum(np.diff(np.r_[0.0, recall]) * precision))
+
+
 def super_block(block: str) -> str:
     """2 x 2 merge of 3 x 3-tile blocks: 'city_BXBY' -> 'city_(BX//2)(BY//2)' (EXPERIMENT_PROTOCOL section 7)."""
     city, code = block.rsplit("_", 1)

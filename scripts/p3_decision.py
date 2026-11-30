@@ -23,7 +23,8 @@ from bright_al.neighbourhood import STRATA, strata  # noqa: E402
 from bright_al.p3 import CORE_ARMS, aulc, cold_start, curve  # noqa: E402
 from bright_al.predictions import KEY, read_checked, vote_aggregator  # noqa: E402
 from bright_al.splits import SplitManifest  # noqa: E402
-from bright_al.stats import bootstrap_weights, f1_scores, h1, pooled_confusion, super_block, unit_confusion  # noqa: E402
+from bright_al.stats import (auc, average_precision, bootstrap_weights, f1_scores, h1, pooled_confusion,  # noqa: E402
+                             super_block, unit_confusion)
 
 STRATEGIES, LAST, DESTROYED = ("entropy", "kcenter"), 4, 3
 FROZEN_FIELDS = ("epochs", "rho", "lr", "background", "aggregation", "loss_weighted", "manifest_sha256",
@@ -40,7 +41,8 @@ def load(roots: list[Path]):
                 raise ValueError(f"seed {seed} appears twice: {runs[seed]} and {d}")
             runs[seed] = d
     agg = vote_aggregator([p for root in roots for p in (root / "configs").glob("*.yaml")])
-    seeds, keys, truth, preds, results = sorted(runs), None, None, {a: [] for a in CORE_ARMS}, {}
+    seeds, keys, truth, results = sorted(runs), None, None, {}
+    preds, scores = {a: [] for a in CORE_ARMS}, {a: [] for a in CORE_ARMS}
     for s in seeds:
         for arm in CORE_ARMS:
             res = runs[s] / arm / f"result_r{LAST}.json"
@@ -51,12 +53,14 @@ def load(roots: list[Path]):
             if df.pred.isna().any() or not np.array_equal(df.label.to_numpy(), truth):
                 raise ValueError(f"seed {s} {arm}: test buildings differ from the first run")
             preds[arm].append(df.pred.to_numpy().astype(int))
+            scores[arm].append(df.p_destroyed.to_numpy())
             results[(s, arm)] = json.loads(res.read_text(encoding="utf-8"))
     for field in FROZEN_FIELDS:
         values = {r.get(field) for r in results.values()}
         if len(values) != 1:
             raise ValueError(f"runs differ in {field}: {values}")
-    return runs, seeds, keys, truth, {a: np.stack(v) for a, v in preds.items()}, results
+    return (runs, seeds, keys, truth, {a: np.stack(v) for a, v in preds.items()},
+            {a: np.stack(v) for a, v in scores.items()}, results)
 
 
 def interval(values: np.ndarray, level: float = 0.95) -> list[float]:
@@ -74,7 +78,7 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
-    runs, seeds, keys, truth, P, results = load(a.roots)
+    runs, seeds, keys, truth, P, SCORE, results = load(a.roots)
     manifest = SplitManifest.load(a.manifest)
     block = np.array([manifest[t].block for t in keys.tile])
     report = {"seeds": seeds, "git_commit": {s: results[(s, "random")]["git_commit"] for s in seeds},
@@ -112,15 +116,29 @@ def main():
         m = {k: [results[(s, arm)][k] for s in seeds] for k in
              ("recall_destroyed", "precision_destroyed", "f1_destroyed", "recall_damaged", "macro_f1", "miou_test")}
         m["f1_destroyed_ci95"], m["macro_f1_ci95"] = interval(bf1), interval(bmac)
+        # threshold-free ranking of destroyed buildings (added 1 Dec, before seeds 1-2 were seen): a recall gain that
+        # comes with a higher AUC / AP is not only a shift of the decision threshold
+        m["auc_destroyed"] = [auc(SCORE[arm][i], truth == DESTROYED) for i in range(len(seeds))]
+        m["ap_destroyed"] = [average_precision(SCORE[arm][i], truth == DESTROYED) for i in range(len(seeds))]
+        m["destroyed_in_labelled"] = [results[(s, arm)]["destroyed_in_labelled"] for s in seeds]
         m["curve"] = {s: curve(runs[s], arm) for s in seeds}
         m["aulc"] = {s: aulc(m["curve"][s]) for s in seeds}
         report["metrics"][arm] = m
         print(f"{arm:8s} recall {np.mean(m['recall_destroyed']):.3f}  precision {np.mean(m['precision_destroyed']):.3f}  "
               f"F1 {np.mean(m['f1_destroyed']):.3f} {np.round(m['f1_destroyed_ci95'], 3).tolist()}  "
               f"macro F1 {np.mean(m['macro_f1']):.3f} {np.round(m['macro_f1_ci95'], 3).tolist()}  "
-              f"AULC {np.mean(list(m['aulc'].values())):.3f}")
-        for s in seeds:
-            print(f"    seed {s}: curve {[round(x, 3) for x in m['curve'][s]]}  AULC {m['aulc'][s]:.3f}")
+              f"AULC {np.mean(list(m['aulc'].values())):.3f}  AUC {np.mean(m['auc_destroyed']):.3f}  "
+              f"AP {np.mean(m['ap_destroyed']):.3f}  labelled destroyed {np.mean(m['destroyed_in_labelled']):.0f}")
+        for i, s in enumerate(seeds):
+            print(f"    seed {s}: curve {[round(x, 3) for x in m['curve'][s]]}  AULC {m['aulc'][s]:.3f}  "
+                  f"AUC {m['auc_destroyed'][i]:.3f}  AP {m['ap_destroyed'][i]:.3f}  "
+                  f"labelled destroyed {m['destroyed_in_labelled'][i]}")
+    for arm in STRATEGIES:                                         # ranking differences, per seed and mean
+        d_auc = np.subtract(report["metrics"][arm]["auc_destroyed"], report["metrics"]["random"]["auc_destroyed"])
+        d_ap = np.subtract(report["metrics"][arm]["ap_destroyed"], report["metrics"]["random"]["ap_destroyed"])
+        report["metrics"][arm]["delta_auc_vs_random"], report["metrics"][arm]["delta_ap_vs_random"] = list(d_auc), list(d_ap)
+        print(f"{arm:8s} vs random: AUC {np.round(d_auc, 3).tolist()} (mean {d_auc.mean():+.3f})  "
+              f"AP {np.round(d_ap, 3).tolist()} (mean {d_ap.mean():+.3f})")
 
     # cold-start signals from the query records (pool labels only)
     frame = pd.DataFrame([json.loads(p.read_text(encoding="utf-8")) for s in seeds

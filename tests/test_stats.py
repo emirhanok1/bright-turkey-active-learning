@@ -1,8 +1,9 @@
 import numpy as np
 import pytest
 
-from bright_al.stats import (UnitCounts, bootstrap_weights, f1_scores, h1, h1_recall, h3, pooled_confusion, precision,
-                             precision_check, recall, super_block, unit_confusion, unit_counts)
+from bright_al.stats import (UnitCounts, auc, average_precision, bootstrap_weights, f1_scores, h1, h1_recall, h3,
+                             pooled_confusion, precision, precision_check, recall, super_block, unit_confusion,
+                             unit_counts)
 
 
 def test_unit_counts_keep_only_units_with_the_class():
@@ -109,6 +110,21 @@ def test_f1_agrees_with_scikit_learn_and_unit_weights_of_one_give_the_full_sampl
         assert f1_d[s] == pytest.approx(metrics.f1_score(truth, preds[s], labels=[3], average="macro"))
     ones = np.ones((2, len(names)))
     np.testing.assert_allclose(pooled_confusion(conf, ones)[0], pooled_confusion(conf))
+
+
+def test_auc_and_average_precision_by_hand_and_against_scikit_learn():
+    assert auc([0.9, 0.8, 0.2, 0.1], [1, 1, 0, 0]) == 1.0
+    assert auc([0.5, 0.5], [1, 0]) == 0.5                          # a tie counts half
+    assert np.isnan(auc([0.1, 0.2], [0, 0]))
+    # ranked: + (P 1/1), - , + (P 2/3): AP = 0.5 * 1 + 0.5 * 2/3
+    assert average_precision([0.9, 0.5, 0.4], [1, 0, 1]) == pytest.approx(0.5 + 1 / 3)
+    assert np.isnan(average_precision([0.3], [0]))
+    metrics = pytest.importorskip("sklearn.metrics")
+    rng = np.random.default_rng(2)
+    y = rng.random(2000) < 0.02
+    s = np.round(rng.random(2000) + 0.3 * y, 2)                     # rounding creates ties
+    assert auc(s, y) == pytest.approx(metrics.roc_auc_score(y, s))
+    assert average_precision(s, y) == pytest.approx(metrics.average_precision_score(y, s))
 
 
 def test_precision_is_pooled_per_seed_and_nan_without_calls():

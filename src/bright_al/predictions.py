@@ -29,10 +29,11 @@ def confusion(df: pd.DataFrame) -> list[list[int]]:
 
 
 def read_checked(csv_path, result_path, agg: Aggregator) -> pd.DataFrame:
-    """Columns tile, ann_id, label, pred; raises unless the labels reproduce the saved confusion matrix."""
+    """Columns tile, ann_id, label, pred, p_destroyed (mean destroyed probability over the footprint, the ranking score);
+    raises unless the labels reproduce the saved confusion matrix."""
     df = pd.read_csv(csv_path)
     df["pred"] = agg.labels(df[PROBS].to_numpy(), df[VOTES].to_numpy())
-    df = df[KEY + ["label", "pred"]]
+    df = df[KEY + ["label", "pred", "p_destroyed"]]
     if confusion(df) != json.loads(Path(result_path).read_text(encoding="utf-8"))["confusion"]:
         raise ValueError(f"{csv_path}: labels do not reproduce the confusion matrix in {result_path}")
     return df

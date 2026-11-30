@@ -33,7 +33,7 @@ def test_labels_follow_the_weighted_vote_and_match_the_saved_matrix(tmp_path):
     agg = vote_aggregator([write_config(tmp_path / "a.yaml"), write_config(tmp_path / "b.yaml")])
     csv, res = write_run(tmp_path, [[1, 0, 0], [0, 1, 0], [0, 1, 1]])
     df = read_checked(csv, res, agg)
-    assert list(df.columns) == ["tile", "ann_id", "label", "pred"]
+    assert list(df.columns) == ["tile", "ann_id", "label", "pred", "p_destroyed"]
     assert list(df.pred) == [1, 3, 2, 2]
     assert confusion(df) == [[1, 0, 0], [0, 1, 0], [0, 1, 1]]
 
