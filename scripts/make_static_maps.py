@@ -62,7 +62,8 @@ def plot(_a) -> None:
     df = pd.read_csv(OUT / "map_data.csv")
     for city, d in df.groupby("city"):
         aspect = min(max((d.x.max() - d.x.min()) / max(d.y.max() - d.y.min(), 1.0), 0.45), 2.5)   # width / height
-        fig, axes = plt.subplots(2, 3, figsize=(3 * 4.6 * aspect + 0.5, 2 * 4.6 + 1.6), constrained_layout=True)
+        fig, axes = plt.subplots(2, 3, figsize=(max(3 * 4.6 * aspect + 0.5, 13.0), 2 * 4.6 + 1.6),
+                                 constrained_layout=True)        # narrow cities still get readable panel titles
         for ax, (col, title) in zip(axes.flat, PANELS):
             for cls in (1, 2, 3):                                  # destroyed drawn last, on top
                 s = d[d[col] == cls]
@@ -70,8 +71,8 @@ def plot(_a) -> None:
                 ax.scatter(s.x, s.y, s=size, c=colour, alpha=alpha, linewidths=0, marker="s" if cls == 3 else "o")
             n_true = int((d.truth == 3).sum())
             n_pred, n_hit = int((d[col] == 3).sum()), int(((d[col] == 3) & (d.truth == 3)).sum())
-            sub = (f"yıkılmış: {n_true}" if col == "truth" else f"yıkılmış denen: {n_pred}, doğru: {n_hit} / {n_true}")
-            ax.set_title(f"{title}\n{sub}", fontsize=11)
+            sub = (f"yıkılmış: {n_true}" if col == "truth" else f"yıkılmış denen {n_pred}, doğru {n_hit} / {n_true}")
+            ax.set_title(f"{title}\n{sub}", fontsize=10)
             ax.set_aspect("equal")
             ax.set_xticks([])
             ax.set_yticks([])
