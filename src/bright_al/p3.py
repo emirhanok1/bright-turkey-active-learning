@@ -5,8 +5,10 @@ so the session runner can spread the arms over the two GPUs. Arms only read roun
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from .config import RunConfig
@@ -31,6 +33,21 @@ def arm_cost(run_dir: str | Path, arm: str, budgets: list[int], epochs: int, bat
     d = Path(run_dir) / arm
     return sum(round_samples(n, epochs, batch=batch) for r, n in enumerate(budgets) if r
                and not (d / f"result_r{r}.json").exists())
+
+
+def curve(run_dir: str | Path, arm: str, rounds: int = 5, key: str = "recall_destroyed") -> list[float]:
+    """One arm's metric per round, round 0 taken from the shared folder (the 1 % to 5 % curve)."""
+    d = Path(run_dir)
+    return [json.loads((d / ("shared" if r == 0 else arm) / f"result_r{r}.json").read_text(encoding="utf-8"))[key]
+            for r in range(rounds)]
+
+
+def aulc(values) -> float:
+    """Area under a curve over equally spaced budgets (trapezoid), divided by the span: in recall units (protocol 7)."""
+    v = np.asarray(values, dtype=float)
+    if v.size < 2:
+        raise ValueError("need at least two budgets")
+    return float((v[1:] + v[:-1]).sum() / 2 / (v.size - 1))
 
 
 def cold_start(frame: pd.DataFrame) -> pd.DataFrame:

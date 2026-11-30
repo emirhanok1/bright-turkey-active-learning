@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from bright_al.stats import (UnitCounts, bootstrap_weights, h1, h1_recall, h3, precision, precision_check, recall,
-                             super_block, unit_counts)
+from bright_al.stats import (UnitCounts, bootstrap_weights, f1_scores, h1, h1_recall, h3, pooled_confusion, precision,
+                             precision_check, recall, super_block, unit_confusion, unit_counts)
 
 
 def test_unit_counts_keep_only_units_with_the_class():
@@ -77,6 +77,38 @@ def test_super_block():
     assert super_block("kahramanmaras_0504") == "kahramanmaras_0202"
     with pytest.raises(ValueError):
         super_block("antakya_13")
+
+
+def test_unit_confusion_and_f1_match_a_hand_count():
+    units = np.array(["a", "a", "b", "b", "b"])
+    truth = np.array([3, 1, 3, 2, 1])
+    preds = np.array([[3, 1, 1, 2, 3],
+                      [3, 3, 3, 1, 1]])
+    names, conf = unit_confusion(units, truth, preds)
+    assert names == ("a", "b") and conf.shape == (2, 2, 3, 3) and conf.sum() == 10
+    assert conf[0, 1, 2, 0] == 1 and conf[0, 1, 0, 2] == 1          # seed 0, unit b: destroyed -> intact, intact -> destroyed
+    pooled = pooled_confusion(conf)
+    f1_d, macro = f1_scores(pooled)
+    # seed 0: destroyed tp 1, fp 1, fn 1 -> 0.5; intact tp 1, fp 1, fn 1 -> 0.5; damaged tp 1 -> 1.0
+    assert f1_d[0] == pytest.approx(0.5) and macro[0] == pytest.approx(2 / 3)
+    # seed 1: destroyed tp 2, fp 1, fn 0 -> 0.8; intact tp 1, fp 1, fn 1 -> 0.5; damaged tp 0, fn 1 -> 0
+    assert f1_d[1] == pytest.approx(0.8) and macro[1] == pytest.approx((0.8 + 0.5 + 0) / 3)
+    with pytest.raises(ValueError):
+        unit_confusion(units[:4], truth, preds)
+
+
+def test_f1_agrees_with_scikit_learn_and_unit_weights_of_one_give_the_full_sample():
+    metrics = pytest.importorskip("sklearn.metrics")
+    rng = np.random.default_rng(1)
+    units, truth = rng.integers(0, 6, 300).astype(str), rng.integers(1, 4, 300)
+    preds = rng.integers(1, 4, (3, 300))
+    names, conf = unit_confusion(units, truth, preds)
+    f1_d, macro = f1_scores(pooled_confusion(conf))
+    for s in range(3):
+        assert macro[s] == pytest.approx(metrics.f1_score(truth, preds[s], labels=[1, 2, 3], average="macro"))
+        assert f1_d[s] == pytest.approx(metrics.f1_score(truth, preds[s], labels=[3], average="macro"))
+    ones = np.ones((2, len(names)))
+    np.testing.assert_allclose(pooled_confusion(conf, ones)[0], pooled_confusion(conf))
 
 
 def test_precision_is_pooled_per_seed_and_nan_without_calls():

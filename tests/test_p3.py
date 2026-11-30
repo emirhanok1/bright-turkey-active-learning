@@ -11,7 +11,7 @@ import yaml
 
 from bright_al.config import RunConfig
 from bright_al.noto import FROZEN
-from bright_al.p3 import CORE_ARMS, arm_cost, cold_start, p3_config
+from bright_al.p3 import CORE_ARMS, arm_cost, aulc, cold_start, curve, p3_config
 from bright_al.session import Job, run_jobs
 
 from conftest import BRIGHT_ROOT, make_tile, needs_bright
@@ -65,6 +65,18 @@ def test_cold_start_handles_a_seed_before_its_queries():
     out = cold_start(frame({0: (8, [], [])}))
     assert out.initial_destroyed.iloc[0] == 8 and not out.entropy_below_random.iloc[0]
     assert not out.attrs["t2"]
+
+
+def test_aulc_is_the_mean_trapezoid_height_and_curve_reads_round0_from_shared(tmp_path):
+    assert aulc([0.0, 0.4]) == pytest.approx(0.2)
+    # the seed-0 random arm: (0.029 + 0.059 + 0.0825 + 0.067) / 4
+    assert aulc([0.018, 0.04, 0.078, 0.087, 0.047]) == pytest.approx(0.059375)
+    with pytest.raises(ValueError):
+        aulc([0.1])
+    for arm, r, v in (("shared", 0, 0.1), ("kcenter", 1, 0.2), ("kcenter", 2, 0.3)):
+        (tmp_path / arm).mkdir(exist_ok=True)
+        (tmp_path / arm / f"result_r{r}.json").write_text(json.dumps({"recall_destroyed": v}))
+    assert curve(tmp_path, "kcenter", rounds=3) == [0.1, 0.2, 0.3]
 
 
 def test_unknown_arm_is_rejected():

@@ -144,6 +144,33 @@ def h3(counts: UnitCounts, arm: str = "K3", baseline: str = "K2", margin: float 
     return _compare(counts, arm, baseline, 0.95, margin, weights)
 
 
+def unit_confusion(unit_of_building, truth, preds) -> tuple[tuple[str, ...], np.ndarray]:
+    """(units, (S, U, 3, 3)) confusion counts per seed and unit over every unit; rows true label 1..3, columns prediction."""
+    unit_of_building, truth, preds = np.asarray(unit_of_building), np.asarray(truth), np.atleast_2d(preds)
+    if preds.shape[1] != truth.size or unit_of_building.size != truth.size:
+        raise ValueError("one unit, label and prediction per building")
+    units = tuple(sorted(set(unit_of_building.tolist())))
+    col = {u: j for j, u in enumerate(units)}
+    idx = np.array([col[u] for u in unit_of_building], dtype=np.int64)
+    out = np.zeros((preds.shape[0], len(units), 3, 3))
+    for s, row in enumerate(preds):
+        np.add.at(out[s], (idx, truth - 1, row - 1), 1)
+    return units, out
+
+
+def pooled_confusion(conf: np.ndarray, weights: np.ndarray | None = None) -> np.ndarray:
+    """(S, U, 3, 3) -> (S, 3, 3) summed over units; with weights (R, U) -> (R, S, 3, 3) per resample."""
+    return conf.sum(axis=1) if weights is None else np.einsum("ru,suij->rsij", weights, conf)
+
+
+def f1_scores(conf: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(destroyed F1, macro F1 over the three damage levels) from confusion counts (..., 3, 3); an empty class scores 0."""
+    tp = np.diagonal(conf, axis1=-2, axis2=-1)
+    denom = 2 * tp + (conf.sum(axis=-2) - tp) + (conf.sum(axis=-1) - tp)
+    f1 = np.where(denom > 0, 2 * tp / np.where(denom > 0, denom, 1), 0.0)
+    return f1[..., DESTROYED - 1], f1.mean(axis=-1)
+
+
 def super_block(block: str) -> str:
     """2 x 2 merge of 3 x 3-tile blocks: 'city_BXBY' -> 'city_(BX//2)(BY//2)' (EXPERIMENT_PROTOCOL section 7)."""
     city, code = block.rsplit("_", 1)
