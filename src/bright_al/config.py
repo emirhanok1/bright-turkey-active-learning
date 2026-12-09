@@ -11,7 +11,7 @@ import yaml
 
 from .aggregation import METHODS, Aggregator
 from .masks import BACKGROUND_MODES
-from .selection import ARMS
+from .selection import ARMS, MATCHED
 
 DEFAULT_LR = 1e-4   # BRIGHT's AdamW learning rate, constant (no scheduler)
 
@@ -25,6 +25,7 @@ class Paths:
     out: str                       # runs are written to out/<run_id>/
     source_tiles: str | None = None  # text file, one source-event tile id per line (rho > 0)
     source_data: str | None = None   # dataset holding those tiles (rho > 0), e.g. the sources dataset
+    reference_run: str | None = None  # finished core run of the same seed whose selections matched arms copy
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,8 @@ class RunConfig:
         bad = [a for a in self.arms if a not in ARMS]
         if bad or not self.arms:
             raise ValueError(f"arms must be a non-empty subset of {ARMS}, got {self.arms}")
+        if set(self.arms) & set(MATCHED) and not self.paths.reference_run:
+            raise ValueError("matched arms need paths.reference_run")
         if self.background not in BACKGROUND_MODES or self.aggregation not in METHODS:
             raise ValueError("unknown background or aggregation")
         Aggregator(self.aggregation, self.class_weights)  # validates the weights / method pairing

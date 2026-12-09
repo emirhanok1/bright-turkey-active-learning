@@ -827,6 +827,125 @@ print("training samples left per seed and arm:", left_per_seed)
 print("NEXT SESSION NEEDED:", "no" if done else f"yes, session {SESSION + 1}")""".replace("__SESSION_LOG__", SESSION_LOG)
 
 
+P3_MATCHED_REFS = "`notebookceb753f85d` (tohum 0) **ve** `notebookdb387d83d7` (tohum 1–2)"   # P3 core outputs
+
+
+def p3_matched(n: int) -> list[str]:
+    """Session n of the class-composition control (protocol section 7): matched random arms of seeds 0-2, which read
+    the selections and the shared round 0 of the finished P3 core runs."""
+    inputs = (f"`bright-v24-turkey-noto`, `bright-v24-sources` **ve** Your Work → Notebooks → P3 ana deney çıktıları: {P3_MATCHED_REFS}"
+              if n == 1 else f"aynı girdiler **ve** Your Work → Notebooks → **{n - 1}. oturumun notebook'u**")
+    return [
+        f"""# P3 · Sınıf bileşimi kontrolü, {n}. oturum: eşlenmiş rastgele kollar (Türkiye)
+
+Protokol Bölüm 7. Her tohumda (0, 1, 2) iki kol: `matched_entropy` ve `matched_kcenter`. Her turda, entropi ya da k-center kolunun o turda seçtiği hasarsız, hasarlı ve yıkılmış bina sayıları kadar bina, aynı sınıflar içinden rastgele seçilir. Ortak tur 0 (küme ve model) ana deneyin çıktısından kopyalanır, yeniden eğitilmez. Bütçeler ve eğitim ana deneyle aynı: E = 2, ρ = 0,5, öğrenme oranı 1e-5, arka plan kayba dahil, kayıpta sınıf ağırlığı yok, bina tahmini ağırlıklı oyla.
+
+**Süre:** Tahminen 7,5 saat: 6 kol (ana deneyde rastgele kolun süresi kol başına ~2,4 saat) iki GPU'ya dengeli dağılır. 11 saatte kendiliğinden durur, çıktı kaybolmaz.
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → {inputs}.
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**.
+- Yanlış ya da eksik girdi eklenirse notebook eğitime başlamadan durur.
+
+**Ne yapar:**
+- {"Ana deneyin her tohumdaki çıktısını bulur, ortak tur 0'ı kopyalar ve kolları başlatır." if n == 1 else f"{n - 1}. oturumun çıktısını kopyalar, 1. oturumdaki kod sürümünü çeker ve kaldığı yerden devam eder."}
+- Sonunda her kolun her turda sınıf sayılarının ana deneydeki eşiyle birebir aynı olduğunu kontrol eder (`CLASS COUNTS MATCH`).
+- Çıktı `/kaggle/working/p3_matched/` altında: `runs/experiments.csv`, her tohum, kol ve tur için seçilen binalar, test tahminleri ve sonuçlar, oturum günlüğü `p3_matched_session.json`, koşu günlükleri `logs/`. Günlüğün sonunda `NEXT SESSION NEEDED`.""",
+        BOOTSTRAP.replace("__WORK__", "/kaggle/working/p3_matched").replace(
+            'OUR_REF = "main"  # the resolved commit is logged below',
+            SESSION_PIN.replace("__SESSION_FILE__", "p3_matched_session.json").replace("__SESSION__", str(n))),
+        P3_MATCHED_RUN,
+    ]
+
+
+P3_MATCHED_RUN = """import datetime
+import numpy as np
+import torch, yaml
+from bright_al import pilot
+from bright_al.config import RunConfig
+from bright_al.dataset import find_dataset
+from bright_al.noto import vote_weights
+from bright_al.p3 import MATCHED_EXPERIMENT, arm_cost, copy_round0, p3_config
+from bright_al.run import load_index
+from bright_al.runlog import rebuild_experiments
+from bright_al.selection import MATCHED, class_counts, reference_arm
+from bright_al.session import Job, run_jobs
+from bright_al.sources import EXPECTED_TILES as SOURCE_EXPECTED
+from bright_al.splits import POOL, SplitManifest
+from bright_al.tiles import TileStore
+
+SEEDS, SESSION_H = (0, 1, 2), 11.0   # Kaggle stops a session at 12 h; runs stop in time and resume in the next session
+assert torch.cuda.device_count() == 2, "select the GPU T4 x2 accelerator"
+REFS = {s: sorted(Path("/kaggle/input").rglob(f"runs/p3_core_s{s}/shared/result_r0.json")) for s in SEEDS}
+assert all(len(v) == 1 for v in REFS.values()), f"attach the P3 core outputs of seeds 0, 1 and 2 once each; found {REFS}"
+REFS = {s: v[0].parents[1] for s, v in REFS.items()}
+__SESSION_LOG__
+
+data, sources, ours, runs = pilot.find_data_root(), find_dataset(dict(SOURCE_EXPECTED)), CODE / "ours", WORK / "runs"
+manifest = SplitManifest.load(ours / "splits" / "split_manifest.csv")
+paths = {"data": str(data), "bright_root": str(BRIGHT_ROOT), "manifest": str(ours / "splits" / "split_manifest.csv"),
+         "init_checkpoint": str(data / "checkpoints" / "ckpt_DamageFormer_cross_event_zeroshot_turkey-earthquake.pth"),
+         "out": str(runs), "source_tiles": str(ours / "splits" / "source_tiles.txt"), "source_data": str(sources)}
+index = load_index(manifest, TileStore(data), runs)   # builds the index cache once, before the runs
+n_pool = len(index.ids(POOL))
+assert n_pool == 84_668, n_pool
+
+os.environ["PYTHONPATH"] = str(ours / "src")          # the runs are child processes
+weights, workers, runs_of = vote_weights(ours / "splits" / "source_pixel_counts.json"), max(1, os.cpu_count() // 2), {}
+for seed in SEEDS:
+    cfg = p3_config(seed, {**paths, "reference_run": str(REFS[seed])}, weights, workers, arms=MATCHED,
+                    experiment=MATCHED_EXPERIMENT)
+    rc = RunConfig.from_dict(cfg)
+    path = WORK / "configs" / f"{rc.run_id}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(cfg))
+    cmd = (sys.executable, "-m", "bright_al.run", "--config", str(path), "--repo", str(ours))   # no --cleanup: arms share a folder
+    runs_of[seed] = (rc, runs / rc.run_id, rc.budgets(n_pool), cmd)
+    print(f"seed {seed}: reference {REFS[seed]}; round 0 copied from it: {copy_round0(REFS[seed], runs / rc.run_id)}")
+print("budgets:", runs_of[SEEDS[0]][2])
+logs, status = WORK / "logs" / f"session{session['n']}", {}
+
+def left() -> float:
+    return SESSION_H * 3600 - (time.time() - SESSION_T0)
+
+def round0_done(seed: int) -> bool:
+    return (runs_of[seed][1] / "shared" / "result_r0.json").exists()
+
+def remaining(seed: int) -> dict:
+    rc, run_dir, budgets, _ = runs_of[seed]
+    return {arm: arm_cost(run_dir, arm, budgets, rc.epochs, rc.batch) for arm in rc.arms}
+
+# round 0 is retrained only where the core run's model state was missing (protocol section 7)
+status |= run_jobs([Job(f"s{s}_round0", runs_of[s][3] + ("--round0-only",), 1) for s in SEEDS if not round0_done(s)],
+                   [0, 1], left(), logs)
+jobs = [Job(f"s{s}_{arm}", runs_of[s][3] + ("--arms", arm), cost) for s in SEEDS if round0_done(s)
+        for arm, cost in remaining(s).items() if cost]
+status |= run_jobs(jobs, [0, 1], left(), logs)
+session.update(status=status, wall_h=round((time.time() - SESSION_T0) / 3600, 2))
+log_file.write_text(json.dumps(log, indent=2))
+print(json.dumps(status, indent=2), f"| session wall {session['wall_h']} h")
+
+frame = rebuild_experiments(runs)                     # the runs have ended: complete and race-free
+print(frame[frame.experiment == MATCHED_EXPERIMENT][["seed", "arm", "round", "n_labelled", "destroyed_in_labelled",
+      "query_destroyed", "train_seconds", "eval_seconds"]].to_string(index=False))
+labels, match = index.frame["label"].to_numpy(), True
+for s in SEEDS:                                       # class counts of every finished round against the strategy's
+    for arm in MATCHED:
+        for r in range(1, len(runs_of[s][2])):
+            mine = runs_of[s][1] / arm / f"labelled_r{r}.npy"
+            if mine.exists():
+                theirs = REFS[s] / reference_arm(arm) / f"labelled_r{r}.npy"
+                match &= bool(np.array_equal(class_counts(labels, np.load(mine)), class_counts(labels, np.load(theirs))))
+print("CLASS COUNTS MATCH:", match)
+print("model files:", {p.relative_to(runs).as_posix(): f"{p.stat().st_size / 1e9:.2f} GB" for p in sorted(runs.rglob("*.pt"))})
+left_per_seed = {s: remaining(s) for s in SEEDS}
+done = all(round0_done(s) and not any(left_per_seed[s].values()) for s in SEEDS)
+print("training samples left per seed and arm:", left_per_seed)
+print("NEXT SESSION NEEDED:", "no" if done else f"yes, session {SESSION + 1}")""".replace("__SESSION_LOG__", SESSION_LOG)
+
+
 NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE,
              "p0_sources_prep": P0_SOURCES_PREP,
              "p1_noto_aggregation": P1_NOTO_AGGREGATION,
@@ -836,7 +955,8 @@ NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RE
              "p1_noto_lr": P1_NOTO_LR,
              **{f"p1_upper_bound_{n}": p1_upper_bound(n) for n in range(1, UPPER_BOUND_SESSIONS + 1)},
              **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)},
-             **{f"p3_core_s12_{n}": p3_core((1, 2), n) for n in range(1, P3_SESSIONS + 1)}}   # p3_core_s0_1: kept as run
+             **{f"p3_core_s12_{n}": p3_core((1, 2), n) for n in range(1, P3_SESSIONS + 1)},   # p3_core_s0_1: kept as run
+             "p3_matched_1": p3_matched(1)}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or NOTEBOOKS:

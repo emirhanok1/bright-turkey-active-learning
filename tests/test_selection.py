@@ -1,8 +1,9 @@
 import numpy as np
 import pytest
 
-from bright_al.selection import (PoolScores, initial_set, query_rng, select, select_entropy, select_hybrid,
-                                 select_kcenter, select_random)
+from bright_al.selection import (PoolScores, class_counts, initial_set, matched_counts, matched_rng, query_rng,
+                                 reference_arm, select, select_entropy, select_hybrid, select_kcenter, select_matched,
+                                 select_random)
 
 
 def unit(deg):
@@ -76,3 +77,37 @@ def test_select_dispatch_excludes_labelled_buildings():
         select("entropy", None, pool, labelled, 2, seed=0, round_=1)
     with pytest.raises(ValueError):
         select("entropy", PoolScores(pool[:5], np.zeros(5)), pool, np.array([9]), 1, seed=0, round_=1)
+
+
+def test_matched_adds_the_reference_class_counts_drawn_within_each_class():
+    labels = np.array([1] * 60 + [2] * 25 + [3] * 15)
+    pool, labelled = np.arange(100), np.array([0, 1, 60, 85])           # 2 intact, 1 damaged, 1 destroyed
+    reference = np.array([0, 1, 60, 85, 2, 3, 4, 61, 62, 86, 87, 88])    # 5 / 3 / 4
+    need = matched_counts(labels, reference, labelled)
+    assert list(need) == [3, 2, 3]
+    q = select_matched(pool, labels, labelled, need, matched_rng(0, 1, "matched_entropy"))
+    assert len(set(q)) == 8 and not set(q) & set(labelled) and set(q) <= set(pool)
+    np.testing.assert_array_equal(class_counts(labels, np.concatenate([labelled, q])), class_counts(labels, reference))
+    np.testing.assert_array_equal(q, select_matched(pool, labels, labelled, need, matched_rng(0, 1, "matched_entropy")))
+    assert not np.array_equal(q, select_matched(pool, labels, labelled, need, matched_rng(0, 1, "matched_kcenter")))
+    hits = np.zeros(100)                                                 # uniform within the class
+    for i in range(2000):
+        hits[select_matched(pool, labels, labelled, [0, 0, 3], np.random.default_rng(i))] += 1
+    destroyed = np.arange(86, 100)
+    assert hits.sum() == hits[destroyed].sum() == 6000
+    np.testing.assert_allclose(hits[destroyed] / 2000, 3 / 14, atol=0.035)
+
+
+def test_matched_refuses_impossible_counts_unknown_labels_and_the_query_dispatch():
+    labels = np.array([1, 1, 3, 0])
+    with pytest.raises(ValueError, match="more buildings"):
+        matched_counts(labels, np.array([0]), np.array([0, 1]))
+    with pytest.raises(ValueError, match="labels outside"):
+        class_counts(labels, np.array([3]))
+    with pytest.raises(ValueError):
+        select_matched(np.arange(3), labels, np.array([], np.int64), [0, 0, 2], query_rng(0, 1))   # one destroyed only
+    assert reference_arm("matched_kcenter") == "kcenter"
+    with pytest.raises(ValueError):
+        reference_arm("entropy")
+    with pytest.raises(ValueError, match="select_matched"):
+        select("matched_entropy", None, np.arange(3), np.array([], np.int64), 1, seed=0, round_=1)

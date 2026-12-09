@@ -5,27 +5,46 @@ so the session runner can spread the arms over the two GPUs. Arms only read roun
 """
 from __future__ import annotations
 
+import filecmp
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from .al_loop import SHARED
 from .config import RunConfig
 from .noto import FROZEN
 from .training import round_samples
 
 EXPERIMENT = "p3_core"
 CORE_ARMS = ("random", "entropy", "kcenter")
+MATCHED_EXPERIMENT = "p3_matched"   # class-composition control (protocol section 7)
 T1_MAX_INITIAL_DESTROYED = 5        # T1: at most 5 destroyed buildings in the initial set of a seed
 
 
-def p3_config(seed: int, paths: dict, class_weights, workers: int = 2, arms=CORE_ARMS) -> dict:
-    """One seed of the core experiment as a YAML-ready dict: the frozen P1 settings, budgets 1-5 % of the pool."""
-    cfg = {"experiment": EXPERIMENT, "seed": seed, "arms": list(arms), **FROZEN, "class_weights": list(class_weights),
+def p3_config(seed: int, paths: dict, class_weights, workers: int = 2, arms=CORE_ARMS,
+              experiment: str = EXPERIMENT) -> dict:
+    """One seed of a P3 experiment as a YAML-ready dict: the frozen P1 settings, budgets 1-5 % of the pool."""
+    cfg = {"experiment": experiment, "seed": seed, "arms": list(arms), **FROZEN, "class_weights": list(class_weights),
            "budgets_pct": [1, 2, 3, 4, 5], "workers": workers, "paths": dict(paths)}
     RunConfig.from_dict(cfg)
     return cfg
+
+
+def copy_round0(reference_run: str | Path, run_dir: str | Path) -> bool:
+    """Start a run from the reference run's shared round 0 (set, model state, results), so matched arms warm-start
+    from the very model their strategies did. Copies only when that model state exists; otherwise round 0 is
+    retrained with the same seeds (protocol section 7). True when the run holds the reference's round 0."""
+    src, dst = Path(reference_run) / SHARED, Path(run_dir) / SHARED
+    if not dst.exists() and (src / "state_r0.pt").exists():
+        tmp = dst.with_name(f"{SHARED}.copying")      # an interrupted copy never looks like a finished round 0
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.copytree(src, tmp)
+        tmp.rename(dst)
+    return (dst / "state_r0.pt").exists() and (dst / "result_r0.json").exists() and filecmp.cmp(
+        src / "result_r0.json", dst / "result_r0.json", shallow=False)
 
 
 def arm_cost(run_dir: str | Path, arm: str, budgets: list[int], epochs: int, batch: int = 4) -> int:

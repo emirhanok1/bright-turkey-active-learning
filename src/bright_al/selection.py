@@ -7,12 +7,52 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-ARMS = ("random", "entropy", "kcenter", "hybrid")
+MATCHED = ("matched_entropy", "matched_kcenter")   # class-matched random controls (protocol section 7)
+QUERY_ARMS = ("random", "entropy", "kcenter", "hybrid")   # choose through select()
+ARMS = QUERY_ARMS + MATCHED
+CLASSES = (1, 2, 3)                                 # intact, damaged, destroyed
 
 
 def query_rng(seed: int, round_: int) -> np.random.Generator:
     """Query randomness of one round, derived from the query seed; needs no saved state to resume."""
     return np.random.default_rng([seed, round_])
+
+
+def matched_rng(seed: int, round_: int, arm: str) -> np.random.Generator:
+    """Like query_rng, with one stream per matched arm, so the two controls of a seed draw independently."""
+    return np.random.default_rng([seed, round_, 1 + MATCHED.index(arm)])
+
+
+def reference_arm(arm: str) -> str:
+    """The strategy whose class counts a matched arm copies."""
+    if arm not in MATCHED:
+        raise ValueError(f"{arm!r} is not a matched arm")
+    return arm.removeprefix("matched_")
+
+
+def class_counts(labels: np.ndarray, ids: np.ndarray) -> np.ndarray:
+    """Buildings of each class in CLASSES among ids; any other label is an error."""
+    lab = np.asarray(labels)[np.asarray(ids, dtype=np.int64)]
+    if not np.isin(lab, CLASSES).all():
+        raise ValueError(f"labels outside {CLASSES}: {sorted(set(lab.tolist()) - set(CLASSES))}")
+    return np.array([(lab == c).sum() for c in CLASSES])
+
+
+def matched_counts(labels: np.ndarray, reference: np.ndarray, labelled: np.ndarray) -> np.ndarray:
+    """Buildings per class to add so that the labelled set gets the reference set's class counts."""
+    need = class_counts(labels, reference) - class_counts(labels, labelled)
+    if (need < 0).any():
+        raise ValueError(f"the labelled set already has more buildings of some class than the reference: {need}")
+    return need
+
+
+def select_matched(pool_ids: np.ndarray, labels: np.ndarray, labelled: np.ndarray, counts, rng: np.random.Generator) -> np.ndarray:
+    """Class-matched random control: counts[k] buildings of class CLASSES[k], drawn uniformly without replacement
+    from the unlabelled pool buildings of that class; classes in CLASSES order."""
+    pool_ids = np.asarray(pool_ids)
+    unl = pool_ids[~np.isin(pool_ids, labelled)]
+    lab = np.asarray(labels)[unl]
+    return np.concatenate([select_random(unl[lab == c], int(n), rng) for c, n in zip(CLASSES, counts, strict=True)])
 
 
 @dataclass(frozen=True)
@@ -72,8 +112,8 @@ def select_hybrid(candidates: np.ndarray, entropy: np.ndarray, q: int, rng: np.r
 def select(arm: str, scores: PoolScores | None, pool_ids: np.ndarray, labelled: np.ndarray, q: int,
            seed: int, round_: int, device: str | torch.device = "cpu") -> np.ndarray:
     """Query of one arm in round_ >= 1. scores may be None for the random arm (no pool pass needed)."""
-    if arm not in ARMS:
-        raise ValueError(f"arm must be one of {ARMS}, got {arm!r}")
+    if arm not in QUERY_ARMS:
+        raise ValueError(f"arm must be one of {QUERY_ARMS} (matched arms use select_matched), got {arm!r}")
     pool_ids, labelled = np.asarray(pool_ids), np.asarray(labelled)
     if arm == "random":
         return select_random(pool_ids[~np.isin(pool_ids, labelled)], q, query_rng(seed, round_))

@@ -14,6 +14,8 @@ from bright_al.buildings import BuildingIndex
 from bright_al.config import Paths, RunConfig
 from bright_al.masks import IGNORE
 from bright_al.models import DamageNet
+from bright_al.p3 import copy_round0
+from bright_al.selection import MATCHED, class_counts, reference_arm
 from bright_al.splits import SplitManifest, TileSplit
 from bright_al.tiles import TileStore
 from pathlib import Path
@@ -101,6 +103,50 @@ def test_full_run_shares_round0_and_grows_nested_labelled_sets(tmp_path):
     preds = pd.read_csv(run_dir / "kcenter" / "test_buildings_r2.csv")
     assert len(preds) == 6 and set(preds.split) == {"test"}
 
+
+def matched_run(root, out, data, reference, seed=0):
+    base = config(root, out)
+    cfg = dataclasses.replace(base, experiment="m", seed=seed, arms=MATCHED, run_id="",
+                              paths=dataclasses.replace(base.paths, reference_run=str(reference)))
+    return ActiveLearningRun(cfg, *data, factory, ce, torch.device("cpu"), {"git_commit": "test"})
+
+
+def test_matched_arms_copy_the_reference_class_counts_round_by_round(tmp_path):
+    data = make_data(tmp_path / "data")
+    make_run(tmp_path / "data", tmp_path / "out", data).run()          # the reference: random, entropy, kcenter
+    ref, own = tmp_path / "out" / "t_s0", tmp_path / "out" / "m_s0"
+    assert copy_round0(ref, own) and copy_round0(ref, own)              # copied once, then only checked
+    run = matched_run(tmp_path / "data", tmp_path / "out", data, ref)
+    seen = []
+    run.after_batch = lambda *a: seen.append(a)
+    frame = run.run()
+    assert {arm for arm, _, _ in seen} == set(MATCHED)                  # round 0 reused, not retrained
+    assert (own / SHARED / "state_r0.pt").read_bytes() == (ref / SHARED / "state_r0.pt").read_bytes()
+    labels = data[2].frame.label.to_numpy()
+    for arm in MATCHED:
+        prev = np.load(ref / SHARED / "labelled_r0.npy")
+        for r in (1, 2):
+            mine, theirs = np.load(own / arm / f"labelled_r{r}.npy"), np.load(ref / reference_arm(arm) / f"labelled_r{r}.npy")
+            assert list(mine[:len(prev)]) == list(prev) and len(set(mine)) == len(mine) == len(theirs)
+            np.testing.assert_array_equal(class_counts(labels, mine), class_counts(labels, theirs))
+            prev = mine
+    done = frame[frame.run_id == "m_s0"]
+    assert set(done.arm) == set(MATCHED) and len(done) == 4 and (done.status == "done").all()
+
+
+def test_without_the_reference_state_round0_is_retrained_and_must_match(tmp_path):
+    data = make_data(tmp_path / "data")
+    make_run(tmp_path / "data", tmp_path / "out", data).run()
+    ref = tmp_path / "out" / "t_s0"
+    (ref / SHARED / "state_r0.pt").unlink()
+    assert not copy_round0(ref, tmp_path / "out" / "m_s0")
+    matched_run(tmp_path / "data", tmp_path / "out", data, ref).run(arms=["matched_entropy"])   # same seed: same round 0
+    assert (tmp_path / "out" / "m_s0" / "matched_entropy" / "result_r2.json").exists()
+    with pytest.raises(RuntimeError, match="is not seed 1"):
+        matched_run(tmp_path / "data", tmp_path / "other", data, ref, seed=1).run(arms=["matched_kcenter"])
+    np.save(ref / SHARED / "labelled_r0.npy", np.load(ref / SHARED / "labelled_r0.npy")[::-1])
+    with pytest.raises(RuntimeError, match="round 0 differs"):
+        matched_run(tmp_path / "data", tmp_path / "third", data, ref).run(arms=["matched_kcenter"])
 
 def test_killed_run_resumes_to_identical_results_and_weights(tmp_path):
     data = make_data(tmp_path / "data")
@@ -290,6 +336,8 @@ paths: {data: d, bright_root: b, manifest: m, init_checkpoint: c, out: o}
         RunConfig.from_dict({**d, "rho": 0.5})                       # rho > 0 needs source tiles
     with pytest.raises(ValueError):
         RunConfig.from_dict({**d, "aggregation": "weighted"})        # needs class weights
+    with pytest.raises(ValueError, match="reference_run"):
+        RunConfig.from_dict({**d, "arms": ["matched_entropy"]})       # matched arms copy a finished core run
     with pytest.raises(ValueError):
         RunConfig.from_dict({**d, "loss_class_weights": [1, 2, 3]})  # four classes
     with pytest.raises(ValueError):

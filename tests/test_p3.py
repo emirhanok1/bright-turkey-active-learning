@@ -11,7 +11,8 @@ import yaml
 
 from bright_al.config import RunConfig
 from bright_al.noto import FROZEN
-from bright_al.p3 import CORE_ARMS, arm_cost, aulc, cold_start, curve, p3_config
+from bright_al.p3 import CORE_ARMS, MATCHED_EXPERIMENT, arm_cost, aulc, cold_start, curve, p3_config
+from bright_al.selection import MATCHED
 from bright_al.session import Job, run_jobs
 
 from conftest import BRIGHT_ROOT, make_tile, needs_bright
@@ -27,6 +28,15 @@ def test_config_takes_the_frozen_p1_settings_and_the_protocol_budgets():
     assert rc.arms == CORE_ARMS and rc.run_id == "p3_core_s0" and rc.train_seed == 100
     assert {k: cfg[k] for k in FROZEN} == FROZEN and rc.lr == 1e-5 and rc.epochs == 2 and rc.rho == 0.5
     assert rc.budgets(84_668) == [847, 1693, 2540, 3387, 4233]            # 1 % ... 5 % of N_P
+
+
+def test_matched_config_is_its_own_experiment_and_needs_the_reference_run():
+    with pytest.raises(ValueError, match="reference_run"):
+        p3_config(0, PATHS, WEIGHTS, arms=MATCHED, experiment=MATCHED_EXPERIMENT)
+    cfg = p3_config(0, {**PATHS, "reference_run": "r"}, WEIGHTS, arms=MATCHED, experiment=MATCHED_EXPERIMENT)
+    rc = RunConfig.from_dict(yaml.safe_load(yaml.safe_dump(cfg)))
+    assert rc.run_id == "p3_matched_s0" and rc.arms == MATCHED and rc.paths.reference_run == "r"
+    assert {k: cfg[k] for k in FROZEN} == FROZEN and rc.budgets(84_668) == [847, 1693, 2540, 3387, 4233]
 
 
 def test_arm_cost_counts_only_unfinished_rounds(tmp_path):

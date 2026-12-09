@@ -23,7 +23,7 @@ from .evaluate import BUILDING_COLUMNS, evaluate
 from .pool_pass import pool_pass
 from .runlog import rebuild_experiments, write_json
 from .sampling import make_plan, plan_rng
-from .selection import initial_set, select
+from .selection import MATCHED, initial_set, matched_counts, matched_rng, reference_arm, select, select_matched
 from .splits import POOL, TEST, SplitManifest
 from .tiles import TileStore
 from .training import WEIGHT_DECAY, PlannedCrops, round_samples, train_on_plan
@@ -122,15 +122,36 @@ class ActiveLearningRun:
             if r == 0:
                 labelled = initial_set(self.pool_ids, self.budgets[0], self.cfg.seed)
             else:
-                scores = None if arm == "random" else pool_pass(
-                    model, self.store, self.index, self.device, features=arm == "kcenter",
-                    amp=self.cfg.amp_pool, workers=self.cfg.workers)
-                query = select(arm, scores, self.pool_ids, labelled_prev, self.budgets[r] - self.budgets[r - 1],
-                               self.cfg.seed, r, self.device)
+                q = self.budgets[r] - self.budgets[r - 1]
+                if arm in MATCHED:
+                    query = self._matched_query(arm, r, labelled_prev, q)
+                else:
+                    scores = None if arm == "random" else pool_pass(
+                        model, self.store, self.index, self.device, features=arm == "kcenter",
+                        amp=self.cfg.amp_pool, workers=self.cfg.workers)
+                    query = select(arm, scores, self.pool_ids, labelled_prev, q, self.cfg.seed, r, self.device)
                 labelled = np.concatenate([labelled_prev, query])
             path.parent.mkdir(parents=True, exist_ok=True)
             np.save(path, labelled.astype(np.int64))
         return np.load(path)
+
+    def _matched_query(self, arm: str, r: int, labelled_prev: np.ndarray, q: int) -> np.ndarray:
+        """Class-matched random control (protocol section 7): the reference strategy's class counts of round r,
+        drawn at random within each class. The reference is the finished core run of the same seed."""
+        ref, ref_arm = Path(self.cfg.paths.reference_run), reference_arm(arm)
+        info = json.loads((ref / ref_arm / f"result_r{r}.json").read_text(encoding="utf-8"))
+        reference = np.load(ref / ref_arm / f"labelled_r{r}.npy")
+        labels = self.index.frame["label"].to_numpy()
+        if (info["seed"], info["n_labelled"], len(reference)) != (self.cfg.seed, self.budgets[r], self.budgets[r]):
+            raise RuntimeError(f"{ref / ref_arm} round {r} is not seed {self.cfg.seed} with {self.budgets[r]} buildings")
+        if info["destroyed_in_labelled"] != int((labels[reference] == 3).sum()):
+            raise RuntimeError(f"building ids of {ref} do not match this building index")
+        if r == 1 and not np.array_equal(np.load(ref / SHARED / "labelled_r0.npy"), labelled_prev):
+            raise RuntimeError(f"round 0 differs from the one of {ref}")
+        need = matched_counts(labels, reference, labelled_prev)
+        if need.sum() != q:
+            raise RuntimeError(f"round {r}: the reference added {need.sum()} buildings, the budget says {q}")
+        return select_matched(self.pool_ids, labels, labelled_prev, need, matched_rng(self.cfg.seed, r, arm))
 
     def _n_samples(self, n_labelled: int) -> int:
         """Training samples of a round: S = min(cap, E * N_L) in whole batches (protocol section 3)."""
