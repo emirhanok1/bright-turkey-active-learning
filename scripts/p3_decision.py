@@ -31,20 +31,21 @@ FROZEN_FIELDS = ("epochs", "rho", "lr", "background", "aggregation", "loss_weigh
                  "bright_commit", "n_labelled", "train_samples")
 
 
-def load(roots: list[Path]):
-    """Seed -> run folder, the shared vote, and per arm the (S, N) final labels aligned on one building order."""
+def load(roots: list[Path], pattern: str = "p3_core_s*", arms=CORE_ARMS, base=None):
+    """Seed -> run folder, the shared vote, and per arm the (S, N) final labels aligned on one building order;
+    base = (keys, truth) of an earlier load aligns these runs to its order."""
     runs = {}
     for root in roots:
-        for d in sorted((root / "runs").glob("p3_core_s*")):
+        for d in sorted((root / "runs").glob(pattern)):
             seed = json.loads((d / "shared" / "result_r0.json").read_text(encoding="utf-8"))["seed"]
             if seed in runs:
                 raise ValueError(f"seed {seed} appears twice: {runs[seed]} and {d}")
             runs[seed] = d
     agg = vote_aggregator([p for root in roots for p in (root / "configs").glob("*.yaml")])
-    seeds, keys, truth, results = sorted(runs), None, None, {}
-    preds, scores = {a: [] for a in CORE_ARMS}, {a: [] for a in CORE_ARMS}
+    (keys, truth), seeds, results = base or (None, None), sorted(runs), {}
+    preds, scores = {a: [] for a in arms}, {a: [] for a in arms}
     for s in seeds:
-        for arm in CORE_ARMS:
+        for arm in arms:
             res = runs[s] / arm / f"result_r{LAST}.json"
             df = read_checked(runs[s] / arm / f"test_buildings_r{LAST}.csv", res, agg)
             if keys is None:
