@@ -1,4 +1,4 @@
-"""Pool pass: per-building mean entropy and k-center features from one inference over the pool tiles."""
+"""Pool pass: per-building mean entropy, class probabilities, votes and k-center features from one inference."""
 from __future__ import annotations
 
 from contextlib import nullcontext
@@ -53,7 +53,7 @@ def pool_pass(model, store: TileStore, index: BuildingIndex, device: torch.devic
     rows_by_tile = {t: g for t, g in pool.groupby("tile", sort=True)}
     loader = DataLoader(TileDataset(store, sorted(rows_by_tile)), batch_size=1, num_workers=workers,
                         pin_memory=device.type == "cuda")
-    ids, ent, feats = [], [], []
+    ids, ent, mean, votes, feats = [], [], [], [], []
     model.eval().to(device)
     for pre, post, _target, (tile,) in loader:
         pre, post = pre.to(device, non_blocking=True), post.to(device, non_blocking=True)
@@ -69,10 +69,14 @@ def pool_pass(model, store: TileStore, index: BuildingIndex, device: torch.devic
         for bid, ann_id in zip(rows_by_tile[tile].index, rows_by_tile[tile].ann_id):
             fp = footprints.by_id[ann_id]
             crop = (fp.y0, fp.x0, fp.mask)
+            summary = footprint_summary(damage, crop)
             ids.append(bid)
-            ent.append(footprint_summary(damage, crop).entropy)
+            ent.append(summary.entropy)
+            mean.append(summary.mean)
+            votes.append(summary.votes)
             if features:
                 feats.append(building_feature(fmap, fp))
     order = np.argsort(ids)
     return PoolScores(np.asarray(ids)[order], np.asarray(ent)[order],
-                      np.stack(feats)[order].astype(np.float32) if features else None)
+                      np.stack(feats)[order].astype(np.float32) if features else None,
+                      np.stack(mean)[order], np.stack(votes)[order])

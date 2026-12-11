@@ -1,5 +1,6 @@
 import dataclasses
 import json
+import types
 
 import numpy as np
 import pandas as pd
@@ -15,7 +16,7 @@ from bright_al.config import Paths, RunConfig
 from bright_al.masks import IGNORE
 from bright_al.models import DamageNet
 from bright_al.p3 import copy_round0
-from bright_al.selection import MATCHED, class_counts, reference_arm
+from bright_al.selection import MATCHED, STRATIFIED, class_counts, reference_arm
 from bright_al.splits import SplitManifest, TileSplit
 from bright_al.tiles import TileStore
 from pathlib import Path
@@ -147,6 +148,30 @@ def test_without_the_reference_state_round0_is_retrained_and_must_match(tmp_path
     np.save(ref / SHARED / "labelled_r0.npy", np.load(ref / SHARED / "labelled_r0.npy")[::-1])
     with pytest.raises(RuntimeError, match="round 0 differs"):
         matched_run(tmp_path / "data", tmp_path / "third", data, ref).run(arms=["matched_kcenter"])
+
+def test_stratified_arm_draws_half_from_the_predicted_damage_stratum_and_records_it(tmp_path):
+    data = make_data(tmp_path / "data")
+    base = config(tmp_path / "data", tmp_path / "out")
+    cfg = dataclasses.replace(base, experiment="st", arms=(STRATIFIED,), run_id="")
+    run = ActiveLearningRun(cfg, *data, factory, ce, torch.device("cpu"), {"git_commit": "test"})
+    # the toy model calls everything intact: a fixed rule puts every other unlabelled building in the damage stratum
+    run.aggregator = types.SimpleNamespace(labels=lambda mean, votes: np.where(np.arange(len(mean)) % 2 == 0, 3, 1))
+    frame = run.run()
+    d = tmp_path / "out" / "st_s0" / STRATIFIED
+    pool, prev = data[2].ids("pool"), np.load(tmp_path / "out" / "st_s0" / SHARED / "labelled_r0.npy")
+    for r in (1, 2):
+        lab, strata = np.load(d / f"labelled_r{r}.npy"), json.loads((d / f"strata_r{r}.json").read_text())
+        q, unl = len(lab) - len(prev), pool[~np.isin(pool, prev)]
+        assert list(lab[:len(prev)]) == list(prev) and len(set(lab)) == len(lab)
+        assert (strata["unlabelled"], strata["predicted_damage"], strata["query_size"]) == (len(unl), -(-len(unl) // 2), q)
+        k = strata["query_from_damage"]
+        assert k == -(-q // 2) > 0
+        assert set(lab[len(prev):][:k]) <= set(unl[::2]) and set(lab[len(prev):][k:]) <= set(unl[1::2])
+        prev = lab
+    assert len(frame[frame.arm == STRATIFIED]) == 2
+    stamp = (d / "strata_r2.json").stat().st_mtime_ns                    # a finished run is not reselected
+    ActiveLearningRun(cfg, *data, factory, ce, torch.device("cpu"), {"git_commit": "test"}).run()
+    assert (d / "strata_r2.json").stat().st_mtime_ns == stamp
 
 def test_killed_run_resumes_to_identical_results_and_weights(tmp_path):
     data = make_data(tmp_path / "data")

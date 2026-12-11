@@ -8,8 +8,9 @@ import numpy as np
 import torch
 
 MATCHED = ("matched_entropy", "matched_kcenter")   # class-matched random controls (protocol section 7)
+STRATIFIED = "stratified"                           # random within predicted strata (protocol section 7)
 QUERY_ARMS = ("random", "entropy", "kcenter", "hybrid")   # choose through select()
-ARMS = QUERY_ARMS + MATCHED
+ARMS = QUERY_ARMS + (STRATIFIED,) + MATCHED
 CLASSES = (1, 2, 3)                                 # intact, damaged, destroyed
 
 
@@ -61,6 +62,8 @@ class PoolScores:
     ids: np.ndarray                      # (N,) building ids
     entropy: np.ndarray                  # (N,) mean pixel entropy
     features: np.ndarray | None = None   # (N, D) L2-normalised building features (k-center only)
+    mean: np.ndarray | None = None       # (N, 3) mean damage-class probabilities, for the building prediction
+    votes: np.ndarray | None = None      # (N, 3) pixel argmax votes, for the building prediction
 
 
 def initial_set(pool_ids: np.ndarray, n: int, seed: int) -> np.ndarray:
@@ -107,6 +110,18 @@ def select_hybrid(candidates: np.ndarray, entropy: np.ndarray, q: int, rng: np.r
     top = select_entropy(candidates, entropy, math.ceil(q / 2))
     rest = candidates[~np.isin(candidates, top)]
     return np.concatenate([top, select_random(rest, q - len(top), rng)])
+
+
+def select_stratified(candidates: np.ndarray, predicted: np.ndarray, q: int, rng: np.random.Generator) -> np.ndarray:
+    """ceil(q/2) uniformly from the candidates predicted damaged or destroyed (all of them if fewer), the rest
+    uniformly from those predicted intact. The picks from the damage stratum come first."""
+    _check(candidates, q)
+    predicted = np.asarray(predicted)
+    if predicted.shape != candidates.shape or not np.isin(predicted, CLASSES).all():
+        raise ValueError("one predicted damage label (1-3) per candidate")
+    high = candidates[predicted >= 2]
+    n_high = min(math.ceil(q / 2), len(high))
+    return np.concatenate([select_random(high, n_high, rng), select_random(candidates[predicted == 1], q - n_high, rng)])
 
 
 def select(arm: str, scores: PoolScores | None, pool_ids: np.ndarray, labelled: np.ndarray, q: int,

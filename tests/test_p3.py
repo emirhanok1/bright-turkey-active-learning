@@ -11,8 +11,9 @@ import yaml
 
 from bright_al.config import RunConfig
 from bright_al.noto import FROZEN
-from bright_al.p3 import CORE_ARMS, MATCHED_EXPERIMENT, arm_cost, aulc, cold_start, curve, p3_config
-from bright_al.selection import MATCHED
+from bright_al.p3 import (CORE_ARMS, MATCHED_EXPERIMENT, STRATIFIED_EXPERIMENT, arm_cost, aulc, cold_start, curve,
+                          p3_config)
+from bright_al.selection import MATCHED, STRATIFIED
 from bright_al.session import Job, run_jobs
 
 from conftest import BRIGHT_ROOT, make_tile, needs_bright
@@ -37,6 +38,8 @@ def test_matched_config_is_its_own_experiment_and_needs_the_reference_run():
     rc = RunConfig.from_dict(yaml.safe_load(yaml.safe_dump(cfg)))
     assert rc.run_id == "p3_matched_s0" and rc.arms == MATCHED and rc.paths.reference_run == "r"
     assert {k: cfg[k] for k in FROZEN} == FROZEN and rc.budgets(84_668) == [847, 1693, 2540, 3387, 4233]
+    st = RunConfig.from_dict(p3_config(0, PATHS, WEIGHTS, arms=(STRATIFIED,), experiment=STRATIFIED_EXPERIMENT))
+    assert st.run_id == "p3_stratified_s0" and st.arms == (STRATIFIED,)       # no reference run needed
 
 
 def test_arm_cost_counts_only_unfinished_rounds(tmp_path):

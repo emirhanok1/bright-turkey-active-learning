@@ -21,6 +21,7 @@ from .training import round_samples
 EXPERIMENT = "p3_core"
 CORE_ARMS = ("random", "entropy", "kcenter")
 MATCHED_EXPERIMENT = "p3_matched"   # class-composition control (protocol section 7)
+STRATIFIED_EXPERIMENT = "p3_stratified"   # random within predicted strata (protocol section 7)
 T1_MAX_INITIAL_DESTROYED = 5        # T1: at most 5 destroyed buildings in the initial set of a seed
 
 

@@ -946,6 +946,78 @@ print("training samples left per seed and arm:", left_per_seed)
 print("NEXT SESSION NEEDED:", "no" if done else f"yes, session {SESSION + 1}")""".replace("__SESSION_LOG__", SESSION_LOG)
 
 
+
+def derive(text: str, *pairs: tuple[str, str]) -> str:
+    """text with each old part replaced once; an old part that does not occur exactly once is an error."""
+    for old, new in pairs:
+        if text.count(old) != 1:
+            raise ValueError(f"expected one occurrence of {old[:60]!r}")
+        text = text.replace(old, new)
+    return text
+
+
+def p3_stratified(n: int) -> list[str]:
+    """Session n of the stratified arm (protocol section 7): random within the strata of the model's building
+    prediction, seeds 0-2, from the shared round 0 of the finished P3 core runs."""
+    inputs = (f"`bright-v24-turkey-noto`, `bright-v24-sources` **ve** Your Work → Notebooks → P3 ana deney çıktıları: {P3_MATCHED_REFS}"
+              if n == 1 else f"aynı girdiler **ve** Your Work → Notebooks → **{n - 1}. oturumun notebook'u**")
+    return [
+        f"""# P3 · Tahmine göre tabakalı rastgele kol, {n}. oturum (Türkiye)
+
+Protokol Bölüm 7. Her tohumda (0, 1, 2) bir kol: `stratified`. Her turda model havuzdaki etiketsiz binalara testteki kuralla (ağırlıklı oy) tahmin verir; sorgunun yarısı "hasarlı" ya da "yıkılmış" denen binalardan (azsa hepsi), kalanı "hasarsız" denenlerden rastgele seçilir. Gerçek etiket kullanılmaz. Ortak tur 0 (küme ve model) ana deneyin çıktısından kopyalanır, yeniden eğitilmez. Bütçeler ve eğitim ana deneyle aynı: E = 2, ρ = 0,5, öğrenme oranı 1e-5, arka plan kayba dahil, kayıpta sınıf ağırlığı yok, bina tahmini ağırlıklı oyla.
+
+**Süre:** Tahminen 5–5,5 saat: 3 kol (ana deneyde entropi kolu kol başına ~2,6 saat) iki GPU'ya dağılır. 11 saatte kendiliğinden durur, çıktı kaybolmaz.
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → {inputs}.
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**.
+- Yanlış ya da eksik girdi eklenirse notebook eğitime başlamadan durur.
+
+**Ne yapar:**
+- {"Ana deneyin her tohumdaki çıktısını bulur, ortak tur 0'ı kopyalar ve kolları başlatır." if n == 1 else f"{n - 1}. oturumun çıktısını kopyalar, 1. oturumdaki kod sürümünü çeker ve kaldığı yerden devam eder."}
+- Sonunda her tohum ve tur için hasar tabakasının büyüklüğünü, oradan seçilen bina sayısını ve bunların gerçek sınıflarını yazar.
+- Çıktı `/kaggle/working/p3_stratified/` altında: `runs/experiments.csv`, her tohum ve tur için seçilen binalar, tabaka kayıtları (`strata_r*.json`), test tahminleri ve sonuçlar, oturum günlüğü `p3_stratified_session.json`, koşu günlükleri `logs/`. Günlüğün sonunda `NEXT SESSION NEEDED`.""",
+        BOOTSTRAP.replace("__WORK__", "/kaggle/working/p3_stratified").replace(
+            'OUR_REF = "main"  # the resolved commit is logged below',
+            SESSION_PIN.replace("__SESSION_FILE__", "p3_stratified_session.json").replace("__SESSION__", str(n))),
+        P3_STRATIFIED_RUN,
+    ]
+
+
+# the matched notebook's code with the stratified arm; p3_matched_1.ipynb itself is unchanged
+P3_STRATIFIED_RUN = derive(
+    P3_MATCHED_RUN,
+    ("from bright_al.p3 import MATCHED_EXPERIMENT, arm_cost, copy_round0, p3_config",
+     "from bright_al.p3 import STRATIFIED_EXPERIMENT, arm_cost, copy_round0, p3_config"),
+    ("from bright_al.selection import MATCHED, class_counts, reference_arm", "from bright_al.selection import STRATIFIED"),
+    ("arms=MATCHED,\n                    experiment=MATCHED_EXPERIMENT)",
+     "arms=(STRATIFIED,),\n                    experiment=STRATIFIED_EXPERIMENT)"),
+    ("frame[frame.experiment == MATCHED_EXPERIMENT]", "frame[frame.experiment == STRATIFIED_EXPERIMENT]"),
+    ("""labels, match = index.frame["label"].to_numpy(), True
+for s in SEEDS:                                       # class counts of every finished round against the strategy's
+    for arm in MATCHED:
+        for r in range(1, len(runs_of[s][2])):
+            mine = runs_of[s][1] / arm / f"labelled_r{r}.npy"
+            if mine.exists():
+                theirs = REFS[s] / reference_arm(arm) / f"labelled_r{r}.npy"
+                match &= bool(np.array_equal(class_counts(labels, np.load(mine)), class_counts(labels, np.load(theirs))))
+print("CLASS COUNTS MATCH:", match)
+""", """labels = index.frame["label"].to_numpy()
+for s in SEEDS:                                       # the damage stratum per round and the true classes drawn there
+    prev, d = np.load(runs_of[s][1] / "shared" / "labelled_r0.npy"), runs_of[s][1] / STRATIFIED
+    for r in range(1, len(runs_of[s][2])):
+        if not (d / f"labelled_r{r}.npy").exists():
+            break
+        lab, st = np.load(d / f"labelled_r{r}.npy"), json.loads((d / f"strata_r{r}.json").read_text())
+        picks = labels[lab[len(prev):][:st["query_from_damage"]]]
+        print(f"seed {s} round {r}: predicted damage {st['predicted_damage']} of {st['unlabelled']}; "
+              f"{st['query_from_damage']} of {st['query_size']} drawn there, intact / damaged / destroyed "
+              f"{[int((picks == c).sum()) for c in (1, 2, 3)]}")
+        prev = lab
+"""))
+
 NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE,
              "p0_sources_prep": P0_SOURCES_PREP,
              "p1_noto_aggregation": P1_NOTO_AGGREGATION,
@@ -956,7 +1028,7 @@ NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RE
              **{f"p1_upper_bound_{n}": p1_upper_bound(n) for n in range(1, UPPER_BOUND_SESSIONS + 1)},
              **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)},
              **{f"p3_core_s12_{n}": p3_core((1, 2), n) for n in range(1, P3_SESSIONS + 1)},   # p3_core_s0_1: kept as run
-             "p3_matched_1": p3_matched(1)}
+             "p3_matched_1": p3_matched(1), "p3_stratified_1": p3_stratified(1)}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or NOTEBOOKS:

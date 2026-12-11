@@ -23,7 +23,8 @@ from .evaluate import BUILDING_COLUMNS, evaluate
 from .pool_pass import pool_pass
 from .runlog import rebuild_experiments, write_json
 from .sampling import make_plan, plan_rng
-from .selection import MATCHED, initial_set, matched_counts, matched_rng, reference_arm, select, select_matched
+from .selection import (MATCHED, STRATIFIED, initial_set, matched_counts, matched_rng, query_rng, reference_arm, select,
+                        select_matched, select_stratified)
 from .splits import POOL, TEST, SplitManifest
 from .tiles import TileStore
 from .training import WEIGHT_DECAY, PlannedCrops, round_samples, train_on_plan
@@ -125,6 +126,8 @@ class ActiveLearningRun:
                 q = self.budgets[r] - self.budgets[r - 1]
                 if arm in MATCHED:
                     query = self._matched_query(arm, r, labelled_prev, q)
+                elif arm == STRATIFIED:
+                    query = self._stratified_query(model, r, labelled_prev, q)
                 else:
                     scores = None if arm == "random" else pool_pass(
                         model, self.store, self.index, self.device, features=arm == "kcenter",
@@ -152,6 +155,20 @@ class ActiveLearningRun:
         if need.sum() != q:
             raise RuntimeError(f"round {r}: the reference added {need.sum()} buildings, the budget says {q}")
         return select_matched(self.pool_ids, labels, labelled_prev, need, matched_rng(self.cfg.seed, r, arm))
+
+    def _stratified_query(self, model, r: int, labelled_prev: np.ndarray, q: int) -> np.ndarray:
+        """Random within the strata of the current model's building prediction (protocol section 7). The stratum
+        sizes are written before the labelled set, so a resumed round that skips selection still has them."""
+        scores = pool_pass(model, self.store, self.index, self.device, features=False, amp=self.cfg.amp_pool,
+                           workers=self.cfg.workers)
+        unl = ~np.isin(scores.ids, labelled_prev)
+        predicted = self.aggregator.labels(scores.mean[unl], scores.votes[unl])
+        query = select_stratified(scores.ids[unl], predicted, q, query_rng(self.cfg.seed, r))
+        high = int((predicted >= 2).sum())
+        write_json(self._file(STRATIFIED, "strata", r, "json"),
+                   {"round": r, "unlabelled": int(unl.sum()), "predicted_damage": high,
+                    "query_size": q, "query_from_damage": min(-(-q // 2), high)})   # those picks come first
+        return query
 
     def _n_samples(self, n_labelled: int) -> int:
         """Training samples of a round: S = min(cap, E * N_L) in whole batches (protocol section 3)."""

@@ -3,7 +3,7 @@ import pytest
 
 from bright_al.selection import (PoolScores, class_counts, initial_set, matched_counts, matched_rng, query_rng,
                                  reference_arm, select, select_entropy, select_hybrid, select_kcenter, select_matched,
-                                 select_random)
+                                 select_random, select_stratified)
 
 
 def unit(deg):
@@ -111,3 +111,26 @@ def test_matched_refuses_impossible_counts_unknown_labels_and_the_query_dispatch
         reference_arm("entropy")
     with pytest.raises(ValueError, match="select_matched"):
         select("matched_entropy", None, np.arange(3), np.array([], np.int64), 1, seed=0, round_=1)
+
+
+def test_stratified_takes_half_from_the_predicted_damage_stratum_at_random():
+    cand = np.arange(100, 200)
+    predicted = np.where(cand < 130, 2, 1)
+    predicted[:5] = 3                                                    # 30 predicted damaged or destroyed
+    q = select_stratified(cand, predicted, 11, query_rng(0, 1))
+    assert len(set(q)) == 11 and set(q) <= set(cand)
+    assert set(q[:6]) <= set(range(100, 130)) and set(q[6:]) <= set(range(130, 200))   # ceil(11/2) from damage
+    np.testing.assert_array_equal(q, select_stratified(cand, predicted, 11, query_rng(0, 1)))
+    few = np.where(cand < 103, 3, 1)                                     # 3 in the damage stratum: all of them
+    q = select_stratified(cand, few, 10, query_rng(0, 2))
+    assert set(q[:3]) == {100, 101, 102} and len(set(q[3:]) - set(range(103, 200))) == 0 and len(q) == 10
+    hits = np.zeros(200)                                                 # uniform within the stratum
+    for i in range(2000):
+        hits[select_stratified(cand, predicted, 4, np.random.default_rng(i))[:2]] += 1
+    np.testing.assert_allclose(hits[100:130] / 2000, 2 / 30, atol=0.02)
+    with pytest.raises(ValueError):
+        select_stratified(cand, predicted[:-1], 4, query_rng(0, 1))      # one label per candidate
+    with pytest.raises(ValueError):
+        select_stratified(cand, np.zeros(100, int), 4, query_rng(0, 1))  # labels 1-3 only
+    with pytest.raises(ValueError):
+        select_stratified(cand, np.full(100, 3), 60, query_rng(0, 1))    # 30 needed from an empty intact stratum

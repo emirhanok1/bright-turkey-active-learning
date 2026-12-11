@@ -93,6 +93,9 @@ def test_pool_pass_scores_every_pool_building_in_index_order(tmp_path):
     left, right = scores.entropy                                            # left: confident, right: uniform
     assert left < right and right == pytest.approx(np.log(3), rel=1e-4)
     assert scores.features.shape == (2, 256)
+    assert scores.mean.shape == scores.votes.shape == (2, 3)                # for the building prediction
+    np.testing.assert_allclose(scores.mean.sum(axis=1), 1.0, rtol=1e-6)
+    assert scores.votes.sum(axis=1).tolist() == index.frame.loc[scores.ids, "n_px"].tolist()
     np.testing.assert_allclose(np.linalg.norm(scores.features, axis=1), 1.0, atol=1e-5)
     assert pool_pass(model, store, index, torch.device("cpu"), features=False, amp=False, workers=0).features is None
     test_scores = pool_pass(model, store, index, torch.device("cpu"), features=True, amp=False, workers=0, split="test")

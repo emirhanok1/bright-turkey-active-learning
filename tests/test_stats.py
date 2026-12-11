@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from bright_al.stats import (UnitCounts, auc, average_precision, bootstrap_weights, f1_scores, h1, h1_recall, h3,
+from bright_al.stats import (Comparison, UnitCounts, auc, average_precision, bootstrap_weights, f1_comparison, f1_scores,
+                             h1, h1_recall, h3, stratified_verdict,
                              pooled_confusion, precision, precision_check, recall, super_block, unit_confusion,
                              unit_counts)
 
@@ -189,3 +190,32 @@ def test_h1_needs_all_three_conditions():
     assert noisy.recall.supported and not noisy.precision.passed and not noisy.supported   # recall bought by alarms
     assert noisy.precision.gap == pytest.approx(12 / 22 - 1)
     assert not worse.recall.supported and worse.precision.passed and not worse.supported
+
+
+def test_f1_comparison_matches_scikit_learn_per_seed_and_is_zero_for_identical_arms():
+    metrics = pytest.importorskip("sklearn.metrics")
+    rng = np.random.default_rng(3)
+    units, truth = rng.integers(0, 8, 400).astype(str), rng.integers(1, 4, 400)
+    a, b = rng.integers(1, 4, (3, 400)), rng.integers(1, 4, (3, 400))
+    c = f1_comparison(units, truth, a, b, weights=bootstrap_weights(8, 2000))
+    f1 = lambda p: metrics.f1_score(truth, p, labels=[3], average="macro")
+    assert c.per_seed == pytest.approx([f1(a[s]) - f1(b[s]) for s in range(3)])
+    assert c.delta == pytest.approx(np.mean(c.per_seed)) and c.level == 0.975 and c.lower <= c.upper
+    same = f1_comparison(units, truth, a, a, weights=bootstrap_weights(8, 2000))
+    assert (same.delta, same.lower, same.upper, same.supported) == (0.0, 0.0, 0.0, False)
+    better = a.copy()
+    better[:, truth == 3] = 3                                            # every destroyed found, nothing else changed
+    assert f1_comparison(units, truth, better, a, weights=bootstrap_weights(8, 2000)).supported
+    with pytest.raises(ValueError):
+        f1_comparison(units, truth, a, b[:2])
+
+
+def test_stratified_verdict_is_tried_in_the_protocol_order():
+    def c(lower, upper, *seeds):
+        return Comparison(float(np.mean(seeds)), seeds, lower, upper, 0.975, False)
+    assert stratified_verdict(c(0.01, 0.05, 0.02, 0.03, 0.01)) == "better"
+    assert stratified_verdict(c(0.01, 0.05, 0.02, 0.03, -0.01)) == "not worse"       # (b) of "better" fails
+    assert stratified_verdict(c(-0.02, -0.005, -0.01, -0.01, -0.02)) == "not worse"   # worse, but within the margin
+    assert stratified_verdict(c(-0.03, 0.01, 0.0, 0.0, 0.0)) == "not distinguished"   # lower bound on the margin
+    assert stratified_verdict(c(-0.08, -0.01, -0.05, -0.04, -0.02)) == "worse"
+    assert stratified_verdict(c(-0.06, 0.02, -0.04, 0.01, 0.0)) == "not distinguished"

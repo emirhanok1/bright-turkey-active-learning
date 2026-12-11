@@ -171,6 +171,40 @@ def f1_scores(conf: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return f1[..., DESTROYED - 1], f1.mean(axis=-1)
 
 
+def f1_comparison(unit_of_building, truth, arm_preds, baseline_preds, n_comparisons: int = 2,
+                  weights: np.ndarray | None = None) -> Comparison:
+    """Destroyed F1 difference arm - baseline: per seed on the whole test set, seed mean, and a Bonferroni block-
+    bootstrap interval over every unit (stratified arm, EXPERIMENT_PROTOCOL section 7). Both arms share the seeds
+    and the resamples. supported: lower bound > 0 and positive in every seed."""
+    units, conf_a = unit_confusion(unit_of_building, truth, arm_preds)
+    _, conf_b = unit_confusion(unit_of_building, truth, baseline_preds)
+    if conf_a.shape != conf_b.shape:
+        raise ValueError("arm and baseline need the same seeds")
+    if weights is None:
+        weights = bootstrap_weights(len(units))
+    per_seed = f1_scores(pooled_confusion(conf_a))[0] - f1_scores(pooled_confusion(conf_b))[0]
+    boot = (f1_scores(pooled_confusion(conf_a, weights))[0] - f1_scores(pooled_confusion(conf_b, weights))[0]).mean(axis=1)
+    level = 1 - 0.05 / n_comparisons
+    tail = (1 - level) / 2 * 100
+    lower, upper = np.percentile(boot, [tail, 100 - tail])
+    supported = bool(lower > 0 and np.all(per_seed > 0))
+    return Comparison(float(per_seed.mean()), tuple(map(float, per_seed)), float(lower), float(upper), level, supported)
+
+
+NONINFERIORITY_MARGIN = 0.03     # stratified arm: 3 F1 points, the H3 margin (EXPERIMENT_PROTOCOL section 7)
+
+
+def stratified_verdict(c: Comparison, margin: float = NONINFERIORITY_MARGIN) -> str:
+    """The stratified arm's rule, tried in order: better, not worse (within the margin), worse, not distinguished."""
+    if c.lower > 0 and all(d > 0 for d in c.per_seed):
+        return "better"
+    if c.lower > -margin and all(d > -margin for d in c.per_seed):
+        return "not worse"
+    if c.upper < 0:
+        return "worse"
+    return "not distinguished"
+
+
 def auc(score, positive) -> float:
     """Area under the ROC curve (Mann-Whitney, ties count half); NaN without both classes."""
     from scipy.stats import rankdata
