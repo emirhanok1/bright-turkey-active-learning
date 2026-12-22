@@ -1,12 +1,13 @@
 """Image crops for the error-analysis page (EXPERIMENT_PROTOCOL section 7).
 
 Per sampled building: a square crop centred on the footprint and shifted to lie inside the tile (side
-max(200 px, 3 x the bounding box's longer side)) of the pre-event optical image (JPEG, quality 92), the post-event SAR stretched
-between the tile's 2nd and 98th percentiles (PNG) and the same SAR after a 5 x 5 median filter (PNG, the page's
-default view), with the footprint in crop coordinates. items.json holds only what the page shows (item id, true
-label, settlement, area, tile-edge contact, crop size in metres, footprint, image pack) and the display order; group and
-predictions stay in sample.csv. The crops also go into packs of 20 buildings as data URIs, so the page loads a
-few files instead of hundreds.
+max(200 px, 3 x the bounding box's longer side)) of the pre-event optical image (JPEG, quality 92), the
+post-event SAR stretched between the tile's 2nd and 98th percentiles (PNG), the same SAR after a 5 x 5 median
+filter (PNG, the page's default view) and, where scripts/fetch_post_optical.py found one, the post-event optical
+image on the same window and grid (JPEG); with the footprint in crop coordinates. items.json holds only what
+the page shows (item id, settlement, area, tile-edge contact, crop size in metres, footprint, post-event date,
+image pack; the true label is no longer shown) and the display order; group, label and predictions stay in
+sample.csv. The crops also go into packs of 20 buildings as data URIs, so the page loads a few files.
 
 Run from the repo root (it reads downloaded images, hence -I):
   python -I scripts/make_error_crops.py [--sample-dir outputs/error_analysis] [--tiles data/raw/error_tiles]
@@ -59,7 +60,20 @@ def data_uris(folder: Path, name: str) -> dict:
     def uri(path: Path) -> str:
         kind = "jpeg" if path.suffix == ".jpg" else "png"
         return f"data:image/{kind};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
-    return {kind: uri(folder / f"{name}_{kind}.{ext}") for kind, ext in KINDS}
+    kinds = KINDS + ((("post", "jpg"),) if (folder / f"{name}_post.jpg").exists() else ())
+    return {kind: uri(folder / f"{name}_{kind}.{ext}") for kind, ext in kinds}
+
+
+def save_post(sample_dir: Path, meta: dict, name: str, side: int, folder: Path) -> dict | None:
+    """Post-event optical crop as <name>_post.jpg; returns its date and off-nadir angle, or None."""
+    m = meta.get(name)
+    if not m or not m["source"]:
+        return None
+    img = np.load(sample_dir / "post_optical" / f"{name}.npy")
+    if img.shape != (side, side, 3):
+        raise ValueError(f"{name}: post-event crop {img.shape}, window {side}")
+    Image.fromarray(img).save(folder / f"{name}_post.jpg", quality=JPEG_QUALITY)
+    return {"date": m["datetime"][:10], "off_nadir": m["off_nadir"]}
 
 
 def fresh(folder: Path) -> Path:
@@ -83,6 +97,7 @@ def main():
     if set(order) != set(sample.item):
         raise ValueError("order.json and sample.csv list different items")
     store, labels_zip = TileStore(a.tiles), zipfile.ZipFile(a.instance_zip)
+    post = json.loads((a.sample_dir / "post_optical.json").read_text(encoding="utf-8"))
     img, packs = fresh(a.out / "img"), fresh(a.out / "packs")
     items = []
     for tile, rows in sample.groupby("tile"):
@@ -93,8 +108,9 @@ def main():
             label, polygon = polygons[r.ann_id]
             if label != r.label:
                 raise ValueError(f"{tile} building {r.ann_id}: label {label} in the zip, {r.label} in the sample")
-            items.append({"item": r.item, "label": LABELS[r.label], "city": r.city, "area_m2": round(r.area_m2),
-                          "edge": bool(r.tile_edge), **save_crops(layers, polygon, labels, img, r.item),
+            crop = save_crops(layers, polygon, labels, img, r.item)
+            items.append({"item": r.item, "city": r.city, "area_m2": round(r.area_m2), "edge": bool(r.tile_edge),
+                          **crop, "post": save_post(a.sample_dir, post, r.item, crop["side"], img),
                           "pack": (int(r.item[1:]) - 1) // PACK + 1})
     items.sort(key=lambda d: d["item"])
     for k in sorted({it["pack"] for it in items}):

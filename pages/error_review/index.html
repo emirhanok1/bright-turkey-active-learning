@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hata analizi: bina inceleme</title>
-<meta name="claude:search" content="Binaları tek tek gösteren bir işaretleme aracı. Her binada olay öncesi optik ve olay sonrası SAR kesiti, gizlenebilen ayak izi çizgisi, SAR için benek yumuşatma, eğitim alanından bir örnek kartı ve beş Evet / Hayır / Emin değilim sorusu var; cevaplar kaydedilir ve kaldığın yerden devam edilir. Görüntü etiketleme, inceleme formu.">
+<meta name="claude:search" content="Binaları tek tek gösteren bir işaretleme aracı. Her binada olay öncesi optik, olay sonrası SAR ve olay sonrası optik kesiti, gizlenebilen ayak izi çizgisi, SAR için benek yumuşatma, eğitim alanından bir örnek kartı ve beş kısa soru var; cevaplar kaydedilir ve kaldığın yerden devam edilir. Görüntü etiketleme, inceleme formu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
@@ -19,9 +19,11 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.05;font-weight:600;margin:0 0 10
 .bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--blue)}
 .count{margin:6px 0 0;color:var(--mut);font-size:14px}
-main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;padding:18px 16px}
-body.big main{grid-template-columns:minmax(0,1fr)}
-.figs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-content:start}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:18px 16px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start}
+body.big .figs{grid-template-columns:minmax(0,1fr);max-width:760px}
+.frame .none{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center;color:#c9ccd3;font-size:14px}
+#questions{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px 24px}
 figure{margin:0}
 .frame{position:relative;aspect-ratio:1;background:#000;border-radius:4px;overflow:hidden}
 .frame img,.frame svg{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -53,13 +55,12 @@ footer{padding:0 16px 32px}
 .ref summary{color:var(--blue)}
 .pairs{display:grid;gap:18px;padding:6px 0 10px}
 .pairs h3{font-size:17px;margin:0 0 6px}
-.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-@media(max-width:700px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 details{border-top:1px solid var(--line);padding-top:12px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 details p,details li{max-width:70ch}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.figs{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.figs{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -70,13 +71,14 @@ details p,details li{max-width:70ch}
 </div></header>
 <details class="ref" id="refcard">
   <summary>Örnek kartı: eğitim alanından 4 hasarsız ve 4 yıkılmış bina (önce buna bak)</summary>
-  <p>Bu binalar test alanında değil, eğitim havuzundan; etiketleri BRIGHT'tan. Her satır aynı karodan bir hasarsız ve bir yıkılmış bina gösterir. Dürüst olmak gerekirse örneklerde bile fark her zaman belirgin değil: hasarsız binalarda düzenli, keskin parlak çizgiler biraz daha sık, yıkılmışlarda doku daha dağınık. Karar veremediğin yerde "Emin değilim" de.</p>
+  <p>Bu binalar test alanında değil, eğitim havuzundan; etiketleri BRIGHT'tan. Her yerleşimde aynı karodan bir hasarsız ve bir yıkılmış bina var; her binada olay öncesi optik, olay sonrası SAR ve olay sonrası optik. Yıkımı en kolay olay sonrası optikte görürsün; SAR'da fark çoğu zaman belirgin değil.</p>
   <div class="pairs" id="pairs">Yükleniyor…</div>
 </details>
 <main>
   <section class="figs" aria-label="Görüntüler">
     <figure><div class="frame"><img id="pre" alt="Olay öncesi optik görüntü"><svg id="fp1" aria-hidden="true"><polygon></polygon></svg></div><figcaption>Olay öncesi optik</figcaption></figure>
     <figure><div class="frame"><img id="sar" alt="Olay sonrası SAR görüntüsü"><svg id="fp2" aria-hidden="true"><polygon></polygon></svg></div><figcaption>Olay sonrası SAR</figcaption></figure>
+    <figure><div class="frame"><img id="post" alt="Olay sonrası optik görüntü"><svg id="fp3" aria-hidden="true"><polygon></polygon></svg><span class="none" id="nopost" hidden>Bu bina için olay sonrası optik bulunamadı</span></div><figcaption>Olay sonrası optik</figcaption></figure>
     <p class="meta" id="meta"></p>
     <p class="meta" id="imgnote" role="status"></p>
     <div class="tools">
@@ -102,18 +104,19 @@ details p,details li{max-width:70ch}
 <footer>
   <details>
     <summary>Nasıl işaretlenir</summary>
-    <p>Binalar karışık sırayla gelir. Her binada iki kesit var: solda olay öncesi optik görüntü, sağda olay sonrası SAR görüntüsü. Kırmızı çizgi BRIGHT'taki ayak izidir; kenarlarını görmek için gizleyebilirsin. Karonun kenarına yakın binalar kesitin ortasında değil kenarında durur; modelin gördüğü de bu karodur. Birkaç binada görüntünün bir kısmı verinin kendisinde boştur (siyah); orada karar veremiyorsan "Emin değilim" de. Etiket, yerleşim ve bina alanı görüntülerin altında yazar. Modelin ne dediği bu sayfada gösterilmez.</p>
+    <p>Binalar karışık sırayla gelir. Her binada üç kesit var: olay öncesi optik, olay sonrası SAR ve olay sonrası optik. Kırmızı çizgi BRIGHT'taki ayak izidir; kenarlarını görmek için gizleyebilirsin. Karonun kenarına yakın binalar kesitin ortasında değil kenarında durur; modelin gördüğü de bu karodur. Birkaç binada görüntünün bir kısmı verinin kendisinde boştur (siyah); orada karar veremiyorsan "Emin değilim" de. Yerleşim, bina alanı ve olay sonrası optiğin tarihi görüntülerin altında yazar. BRIGHT'ın etiketi ve modelin tahmini bu sayfada gösterilmez.</p>
     <ul>
       <li>Başlamadan önce yukarıdaki örnek kartına bak.</li>
       <li>Beş soruyu da cevapla. Emin olamadığın yerde, özellikle SAR sorularında, "Emin değilim" de; tahmin yürütme. Bu cevap da veridir.</li>
       <li>Aynı düğmeye ikinci kez basarsan cevap silinir.</li>
       <li>Her cevap hemen kaydedilir. Sayfayı kapatıp sonra açtığında kaldığın yerden devam edersin.</li>
       <li>SAR'da sağlam binalar çoğu zaman keskin, parlak çizgiler ve köşeler olarak görünür. Yüksek binalar uyduya doğru kaymış parlak bir şerit (yanaşma, layover) ve arkalarında karanlık bir alan (gölge) bırakır. Yıkılmış binalarda keskin çizgiler genellikle kaybolur, yerine dağınık, benekli bir doku gelir.</li>
-      <li>Olay sonrası optik görüntü yok; yıkımı yalnız SAR'dan ve etiketten görebilirsin.</li>
+      <li>Olay sonrası optik Maxar'ın açık verisinden, depremden birkaç gün sonra çekildi. Çoğu eğik açıyla çekildi (30–45°): ayak izi binanın yere oturduğu yeri gösterir; ayakta duran yüksek binanın çatısı oradan metrelerce kayık görünür, yıkılmış binanın enkazı ise ayak izinin üstünde kalır. Binayı çevresinden tanı.</li>
+      <li>5. soruda binayı olay sonrası optiğe göre değerlendir. Sağlam: çatı ve duvarlar yerinde. Hasarlı: ayakta ama kısmen çökmüş, çatıda delik ya da çevresinde enkaz var. Yıkılmış: çökmüş, yerinde enkaz yığını.</li>
       <li>"Benekleri yumuşat" SAR'ın 5×5 medyan süzgeçli halini gösterir (varsayılan); kapatınca ham SAR görünür.</li>
       <li>Klavye: ← ve → binalar arasında gezer, F ayak izini, S yumuşatmayı açıp kapatır.</li>
     </ul>
-    <p>Görüntüler: BRIGHT (Zenodo 20072020), optik CC BY-NC 4.0, SAR CC BY 4.0. Yalnız araştırma içindir; paylaşma.</p>
+    <p>Görüntüler: BRIGHT (Zenodo 20072020), optik CC BY-NC 4.0, SAR CC BY 4.0; olay sonrası optik Maxar Open Data, CC BY-NC 4.0. Yalnız araştırma içindir; paylaşma.</p>
   </details>
 </footer>
 <script>
@@ -129,8 +132,9 @@ details p,details li{max-width:70ch}
      h: "Başka bir binadan gelen parlak şerit ya da karanlık alan bu binanın ayak izini örtüyorsa Evet."},
     {id: "s4", t: "Bina başka binalara bitişik mi?",
      h: "Optik görüntüde en az bir duvarı başka bir binayla ortaksa (bitişik nizam, blok) Evet."},
-    {id: "s5", t: "Etiket görüntülerle uyumlu görünüyor mu?",
-     h: "Etiketi iki görüntüye göre makul buluyorsan Evet, açıkça çelişiyorsa Hayır."}];
+    {id: "s5", t: "Olay sonrası optiğe göre bina:",
+     h: "Sağlam: çatı ve duvarlar yerinde. Hasarlı: ayakta ama kısmen çökmüş ya da çevresinde enkaz var. Yıkılmış: çökmüş, yerinde enkaz yığını. Görüntü yoksa ya da seçemiyorsan Karar veremiyorum.",
+     o: [["intact", "Sağlam"], ["damaged", "Hasarlı"], ["destroyed", "Yıkılmış"], ["cant", "Karar veremiyorum"]]}];
   const OPTS = [["yes", "Evet"], ["no", "Hayır"], ["unsure", "Emin değilim"]];
   const $ = id => document.getElementById(id);
   const hot = window.claude?.hot;
@@ -147,7 +151,8 @@ details p,details li{max-width:70ch}
   async function showImages(it) {
     shown = it.item;
     curImgs = null;
-    for (const id of ["pre", "sar"]) $(id).removeAttribute("src");
+    for (const id of ["pre", "sar", "post"]) $(id).removeAttribute("src");
+    $("nopost").hidden = true;
     $("imgnote").textContent = "Görüntüler yükleniyor…";
     try {
       const p = await getPack(it.pack);
@@ -155,6 +160,8 @@ details p,details li{max-width:70ch}
       curImgs = p[it.item];
       $("pre").src = curImgs.pre;
       $("sar").src = curImgs[sarKind()];
+      if (curImgs.post) $("post").src = curImgs.post;
+      else $("nopost").hidden = false;
       $("imgnote").textContent = "";
     } catch (e) {
       if (shown === it.item) { shown = ""; $("imgnote").textContent = "Görüntüler yüklenemedi; bir sonraki binaya geçip geri dön ya da sayfayı yenile."; }
@@ -162,10 +169,12 @@ details p,details li{max-width:70ch}
   }
 
   $("questions").innerHTML = QS.map(q => `<div class="q"><p id="${q.id}-t">${q.t}</p><small>${q.h}</small>
-    <div class="opts" role="group" aria-labelledby="${q.id}-t">${OPTS.map(([v, l]) =>
+    <div class="opts" role="group" aria-labelledby="${q.id}-t">${(q.o || OPTS).map(([v, l]) =>
       `<button type="button" data-q="${q.id}" data-v="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>`).join("");
 
-  const complete = a => !!a && QS.every(q => a[q.id]);
+  const complete = a => !!a && QS.every(q => (q.o || OPTS).some(([v]) => v === a[q.id]));
+  const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  const day = s => { const [y, m, d] = s.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
   const firstOpen = () => Math.max(0, seq.findIndex(s => !complete(answers[s.key])));
   const setStatus = (msg, err) => { $("status").textContent = msg; $("status").classList.toggle("err", !!err); };
   const rememberPos = () => { try { localStorage.setItem("ea-pos", String(pos)); } catch (e) {} };
@@ -175,15 +184,14 @@ details p,details li{max-width:70ch}
     const s = seq[pos], it = items[s.item], a = answers[s.key] || {};
     if (shown !== it.item) showImages(it);
     const pts = it.footprint.map(p => p.join(",")).join(" ");
-    for (const id of ["fp1", "fp2"]) {
+    for (const id of ["fp1", "fp2", "fp3"]) {
       $(id).setAttribute("viewBox", `0 0 ${it.side} ${it.side}`);
       $(id).setAttribute("preserveAspectRatio", "none");
       $(id).firstElementChild.setAttribute("points", pts);
     }
-    $("meta").textContent = "";
-    const b = document.createElement("b");
-    b.textContent = `Etiket: ${it.label}`;
-    $("meta").append(b, ` · ${CITY[it.city] || it.city} · ${it.area_m2} m² · kesit ${it.metres} m × ${it.metres} m`);
+    $("meta").textContent = `${CITY[it.city] || it.city} · ${it.area_m2} m² · kesit ${it.metres} m × ${it.metres} m · `
+      + (it.post ? `olay sonrası optik ${day(it.post.date)}, eğik açı ${Math.round(it.post.off_nadir)}°`
+        + (it.post.off_nadir > 30 ? " (çatılar ayak izinden kayık görünebilir)" : "") : "olay sonrası optik yok");
     if (it.edge) {
       const n = document.createElement("span");
       n.className = "edge";
@@ -272,13 +280,19 @@ details p,details li{max-width:70ch}
     const img = document.createElement("img"), svg = document.createElementNS(NS, "svg");
     const poly = document.createElementNS(NS, "polygon"), cap = document.createElement("figcaption");
     box.className = "frame";
-    img.src = src;
+    if (src) img.src = src;
     img.alt = caption;
     svg.setAttribute("viewBox", `0 0 ${entry.side} ${entry.side}`);
     svg.setAttribute("preserveAspectRatio", "none");
     poly.setAttribute("points", entry.footprint.map(q => q.join(",")).join(" "));
     svg.append(poly);
     box.append(img, svg);
+    if (!src) {
+      const none = document.createElement("span");
+      none.className = "none";
+      none.textContent = "Olay sonrası optik bulunamadı";
+      box.append(none);
+    }
     cap.textContent = caption;
     fig.append(box, cap);
     return [fig, img];
@@ -291,17 +305,19 @@ details p,details li{max-width:70ch}
       const d = await (await fetch("reference.json")).json();
       $("pairs").textContent = "";
       for (const pair of d.pairs) {
-        const wrap = document.createElement("div"), h = document.createElement("h3"), row = document.createElement("div");
+        const wrap = document.createElement("div"), h = document.createElement("h3");
         h.textContent = CITY[pair.city] || pair.city;
-        row.className = "row";
+        wrap.append(h);
         for (const [key, name] of [["hasarsız", "Hasarsız"], ["yıkılmış", "Yıkılmış"]]) {
-          const e = pair[key];
-          const [optic] = figure(e.pre, e, `${name} · optik · ${e.area_m2} m²`);
-          const [radar, img] = figure(e[sarKind()], e, `${name} · SAR`);
+          const e = pair[key], row = document.createElement("div");
+          row.className = "row";
+          const [optic] = figure(e.pre, e, `${name} · olay öncesi optik · ${e.area_m2} m²`);
+          const [radar, img] = figure(e[sarKind()], e, `${name} · olay sonrası SAR`);
+          const [after] = figure(e.post, e, `${name} · olay sonrası optik`);
           refSar.push([img, e]);
-          row.append(optic, radar);
+          row.append(optic, radar, after);
+          wrap.append(row);
         }
-        wrap.append(h, row);
         $("pairs").append(wrap);
       }
     } catch (e) {

@@ -4,11 +4,13 @@ select: pool (non-test) buildings at least as large as the test buildings' 75th 
         edge and outside the buffer and zero-pixel lists; reference_pairs with default_rng(0) picks 4 tiles from
         distinct settlements and one intact and one destroyed building in each. Writes reference.csv and
         reference_tiles.txt (fetch them with scripts/fetch_error_tiles.py).
-crops:  the same crops as the review page (optical, SAR, smoothed SAR) into page/reference.json.
+crops:  the same crops as the review page (optical, SAR, smoothed SAR, post-event optical) into
+        page/reference.json.
 
 Run from the repo root (crops reads downloaded images, hence -I):
   python -I scripts/make_reference_card.py select
-  python -I scripts/fetch_error_tiles.py --tiles outputs/error_analysis/reference_tiles.txt --out data/raw/reference_tiles
+  python -I scripts/fetch_error_tiles.py --tiles outputs/error_analysis/reference_tiles.txt \
+      --out data/raw/reference_tiles
   python -I scripts/make_reference_card.py crops
 """
 import argparse
@@ -22,7 +24,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from make_error_crops import INSTANCE_ZIP, LABELS, data_uris, fresh, save_crops, tile_labels, tile_layers  # noqa: E402
+from make_error_crops import (INSTANCE_ZIP, LABELS, data_uris, fresh, save_crops, save_post, tile_labels,  # noqa: E402
+                              tile_layers)
 from bright_al.error_analysis import reference_pairs  # noqa: E402
 from bright_al.splits import SplitManifest  # noqa: E402
 from bright_al.tiles import TileStore  # noqa: E402
@@ -53,6 +56,7 @@ def select(a):
 def crops(a):
     ref = pd.read_csv(a.out / "reference.csv")
     store, labels_zip = TileStore(a.tiles), zipfile.ZipFile(a.instance_zip)
+    post = json.loads((a.out / "post_optical.json").read_text(encoding="utf-8"))
     img = fresh(a.out / "page" / "reference")
     pairs = []
     for (pair, tile), rows in ref.groupby(["pair", "tile"]):
@@ -65,7 +69,9 @@ def crops(a):
             if label != r.label:
                 raise ValueError(f"{tile} building {r.ann_id}: label {label} in the zip, {r.label} in reference.csv")
             name = f"r{pair}_{r.label}"
-            entry[LABELS[r.label]] = {"area_m2": round(r.area_m2), **save_crops(layers, polygon, labels, img, name),
+            crop = save_crops(layers, polygon, labels, img, name)
+            entry[LABELS[r.label]] = {"area_m2": round(r.area_m2), **crop,
+                                      "post_meta": save_post(a.out, post, name, crop["side"], img),
                                       **data_uris(img, name)}
         pairs.append(entry)
     (a.out / "page" / "reference.json").write_text(json.dumps({"pairs": pairs}, ensure_ascii=False), encoding="utf-8")
