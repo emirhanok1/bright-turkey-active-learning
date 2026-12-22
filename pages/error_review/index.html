@@ -66,6 +66,7 @@ details p,details li{max-width:70ch}
     <figure><div class="frame"><img id="pre" alt="Olay öncesi optik görüntü"><svg id="fp1" aria-hidden="true"><polygon></polygon></svg></div><figcaption>Olay öncesi optik</figcaption></figure>
     <figure><div class="frame"><img id="sar" alt="Olay sonrası SAR görüntüsü"><svg id="fp2" aria-hidden="true"><polygon></polygon></svg></div><figcaption>Olay sonrası SAR</figcaption></figure>
     <p class="meta" id="meta"></p>
+    <p class="meta" id="imgnote" role="status"></p>
     <div class="tools">
       <label><input type="checkbox" id="showfp" checked> Ayak izini göster (F)</label>
       <label><input type="checkbox" id="big"> Görüntüleri büyüt</label>
@@ -118,8 +119,26 @@ details p,details li{max-width:70ch}
   const OPTS = [["yes", "Evet"], ["no", "Hayır"], ["unsure", "Emin değilim"]];
   const $ = id => document.getElementById(id);
   const hot = window.claude?.hot;
-  let items = {}, seq = [], pos = 0, wanted = null, answers = {}, ready = false, db = null, timer = 0;
-  const busy = {}, again = {}, noteWait = {};
+  let items = {}, seq = [], pos = 0, wanted = null, answers = {}, ready = false, db = null, timer = 0, shown = "";
+  const busy = {}, again = {}, noteWait = {}, packs = {};
+  const getPack = k => packs[k] ??= fetch(`packs/pack_${String(k).padStart(2, "0")}.json`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .catch(e => { delete packs[k]; throw e; });
+
+  async function showImages(it) {
+    shown = it.item;
+    for (const id of ["pre", "sar"]) $(id).removeAttribute("src");
+    $("imgnote").textContent = "Görüntüler yükleniyor…";
+    try {
+      const p = await getPack(it.pack);
+      if (shown !== it.item) return;
+      $("pre").src = p[it.item].pre;
+      $("sar").src = p[it.item].sar;
+      $("imgnote").textContent = "";
+    } catch (e) {
+      if (shown === it.item) { shown = ""; $("imgnote").textContent = "Görüntüler yüklenemedi; bir sonraki binaya geçip geri dön ya da sayfayı yenile."; }
+    }
+  }
 
   $("questions").innerHTML = QS.map(q => `<div class="q"><p id="${q.id}-t">${q.t}</p><small>${q.h}</small>
     <div class="opts" role="group" aria-labelledby="${q.id}-t">${OPTS.map(([v, l]) =>
@@ -133,8 +152,7 @@ details p,details li{max-width:70ch}
   function render() {
     if (!seq.length) return;
     const s = seq[pos], it = items[s.item], a = answers[s.key] || {};
-    $("pre").src = `img/${it.item}_pre.png`;
-    $("sar").src = `img/${it.item}_sar.png`;
+    if (shown !== it.item) showImages(it);
     const pts = it.footprint.map(p => p.join(",")).join(" ");
     for (const id of ["fp1", "fp2"]) {
       $(id).setAttribute("viewBox", `0 0 ${it.side} ${it.side}`);
@@ -159,7 +177,7 @@ details p,details li{max-width:70ch}
     $("count").textContent = `${n} / ${seq.length} gösterim işaretlendi`;
     $("done").style.display = n === seq.length ? "block" : "none";
     const nx = seq[pos + 1];
-    if (nx) for (const k of ["pre", "sar"]) new Image().src = `img/${nx.item}_${k}.png`;
+    if (nx) getPack(items[nx.item].pack).catch(() => {});
   }
 
   async function save(key) {
