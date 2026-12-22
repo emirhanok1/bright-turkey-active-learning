@@ -65,12 +65,16 @@ def display_order(n: int, rng: np.random.Generator, repeats: int = 10) -> np.nda
 
 
 def crop_window(polygon, width: int, height: int, min_side: int = 200, factor: float = 3.0) -> tuple[int, int, int]:
-    """(x0, y0, side) of a square centred on the footprint's bounding box; may extend past the tile."""
+    """(x0, y0, side) of a square centred on the footprint's bounding box, then shifted to lie inside the tile
+    (a building near the edge sits off-centre instead of beside a black margin); only a side larger than the
+    tile still reaches past it."""
     p = np.asarray(polygon, dtype=np.float64).reshape(-1, 2)
     lo, hi = p.min(axis=0), p.max(axis=0)
     side = max(min_side, int(np.ceil(factor * (hi - lo).max())))
     cx, cy = (lo + hi) / 2
-    return int(round(cx - side / 2)), int(round(cy - side / 2)), side
+    x0 = min(max(int(round(cx - side / 2)), 0), max(width - side, 0))
+    y0 = min(max(int(round(cy - side / 2)), 0), max(height - side, 0))
+    return x0, y0, side
 
 
 def cut(image: np.ndarray, x0: int, y0: int, side: int) -> np.ndarray:

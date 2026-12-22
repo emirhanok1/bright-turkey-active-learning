@@ -1,10 +1,10 @@
 """Image crops for the error-analysis page (EXPERIMENT_PROTOCOL section 7).
 
-Per sampled building: a square crop centred on the footprint (side max(200 px, 3 x the bounding box's longer
-side), black outside the tile) of the pre-event optical image (JPEG, quality 92), the post-event SAR stretched
+Per sampled building: a square crop centred on the footprint and shifted to lie inside the tile (side
+max(200 px, 3 x the bounding box's longer side)) of the pre-event optical image (JPEG, quality 92), the post-event SAR stretched
 between the tile's 2nd and 98th percentiles (PNG) and the same SAR after a 5 x 5 median filter (PNG, the page's
 default view), with the footprint in crop coordinates. items.json holds only what the page shows (item id, true
-label, settlement, area, crop size in metres, footprint, image pack) and the display order; group and
+label, settlement, area, tile-edge contact, crop size in metres, footprint, image pack) and the display order; group and
 predictions stay in sample.csv. The crops also go into packs of 20 buildings as data URIs, so the page loads a
 few files instead of hundreds.
 
@@ -94,7 +94,7 @@ def main():
             if label != r.label:
                 raise ValueError(f"{tile} building {r.ann_id}: label {label} in the zip, {r.label} in the sample")
             items.append({"item": r.item, "label": LABELS[r.label], "city": r.city, "area_m2": round(r.area_m2),
-                          **save_crops(layers, polygon, labels, img, r.item),
+                          "edge": bool(r.tile_edge), **save_crops(layers, polygon, labels, img, r.item),
                           "pack": (int(r.item[1:]) - 1) // PACK + 1})
     items.sort(key=lambda d: d["item"])
     for k in sorted({it["pack"] for it in items}):

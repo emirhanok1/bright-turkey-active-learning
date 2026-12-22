@@ -71,11 +71,14 @@ def test_display_order_repeats_first_half_in_second_half():
     assert all((second == i).sum() == 1 for i in again)
 
 
-def test_crop_window_is_centred_and_has_a_minimum_side():
+def test_crop_window_is_centred_has_a_minimum_side_and_stays_in_the_tile():
     square = [[100, 100], [110, 100], [110, 120], [100, 120]]
     assert crop_window(square, 1024, 1024) == (5, 10, 200)
     big = [[0, 0], [150, 0], [150, 90], [0, 90]]
-    assert crop_window(big, 1024, 1024) == (-150, -180, 450)
+    assert crop_window(big, 1024, 1024) == (0, 0, 450)                  # centred it would start at (-150, -180)
+    corner = [[1000, 1010], [1024, 1010], [1024, 1024], [1000, 1024]]
+    assert crop_window(corner, 1024, 1024) == (824, 824, 200)
+    assert crop_window(big, 300, 1024) == (0, 0, 450)                    # larger than the tile: starts at 0
 
 
 def test_cut_pads_outside_the_tile():

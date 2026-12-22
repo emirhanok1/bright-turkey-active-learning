@@ -28,6 +28,7 @@ figure{margin:0}
 .frame polygon{fill:none;stroke:var(--acc);stroke-width:1.6;vector-effect:non-scaling-stroke}
 body.nofp .frame svg{display:none}
 figcaption{font-size:14px;color:var(--mut);margin-top:4px}
+.edge{color:var(--acc)}
 .meta{grid-column:1/-1;margin:2px 0 0;font-size:17px}
 .meta b{font-weight:600}
 .tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px}
@@ -101,7 +102,7 @@ details p,details li{max-width:70ch}
 <footer>
   <details>
     <summary>Nasıl işaretlenir</summary>
-    <p>Binalar karışık sırayla gelir. Her binada iki kesit var: solda olay öncesi optik görüntü, sağda olay sonrası SAR görüntüsü. Kırmızı çizgi BRIGHT'taki ayak izidir; kenarlarını görmek için gizleyebilirsin. Etiket, yerleşim ve bina alanı görüntülerin altında yazar. Modelin ne dediği bu sayfada gösterilmez.</p>
+    <p>Binalar karışık sırayla gelir. Her binada iki kesit var: solda olay öncesi optik görüntü, sağda olay sonrası SAR görüntüsü. Kırmızı çizgi BRIGHT'taki ayak izidir; kenarlarını görmek için gizleyebilirsin. Karonun kenarına yakın binalar kesitin ortasında değil kenarında durur; modelin gördüğü de bu karodur. Birkaç binada görüntünün bir kısmı verinin kendisinde boştur (siyah); orada karar veremiyorsan "Emin değilim" de. Etiket, yerleşim ve bina alanı görüntülerin altında yazar. Modelin ne dediği bu sayfada gösterilmez.</p>
     <ul>
       <li>Başlamadan önce yukarıdaki örnek kartına bak.</li>
       <li>Beş soruyu da cevapla. Emin olamadığın yerde, özellikle SAR sorularında, "Emin değilim" de; tahmin yürütme. Bu cevap da veridir.</li>
@@ -183,6 +184,12 @@ details p,details li{max-width:70ch}
     const b = document.createElement("b");
     b.textContent = `Etiket: ${it.label}`;
     $("meta").append(b, ` · ${CITY[it.city] || it.city} · ${it.area_m2} m² · kesit ${it.metres} m × ${it.metres} m`);
+    if (it.edge) {
+      const n = document.createElement("span");
+      n.className = "edge";
+      n.textContent = " · bina karonun kenarında, bir kısmı görüntünün dışında";
+      $("meta").append(n);
+    }
     for (const btn of document.querySelectorAll("[data-q]")) {
       btn.setAttribute("aria-pressed", String(a[btn.dataset.q] === btn.dataset.v));
       btn.disabled = !ready;
