@@ -23,6 +23,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:18px 16px
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:start}
 body.big .figs{grid-template-columns:minmax(0,1fr);max-width:760px}
 .frame .none{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center;color:#c9ccd3;font-size:14px}
+.frame .none[hidden]{display:none}
 #questions{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px 24px}
 figure{margin:0}
 .frame{position:relative;aspect-ratio:1;background:#000;border-radius:4px;overflow:hidden}
