@@ -88,3 +88,29 @@ def stretch(sar: np.ndarray, lo: float, hi: float) -> np.ndarray:
     if hi <= lo:
         return np.zeros(sar.shape, dtype=np.uint8)
     return (np.clip((sar.astype(np.float64) - lo) / (hi - lo), 0, 1) * 255).round().astype(np.uint8)
+
+
+def reference_pairs(frame: pd.DataFrame, rng: np.random.Generator, min_area: float, n: int = 4) -> pd.DataFrame:
+    """Reference card: n tiles from distinct settlements, one intact and one destroyed building each.
+
+    frame: candidate (pool) buildings with columns tile, city, label, area_m2, tile_edge. Eligible buildings are
+    at least min_area and off the tile edge; tiles holding both classes are shuffled and walked in order,
+    skipping a settlement already used. Returns 2n rows (frame index kept) with a `pair` column 1..n."""
+    ok = frame[(frame.area_m2 >= min_area) & ~frame.tile_edge.astype(bool) & frame.label.isin([1, DESTROYED])]
+    both = ok.groupby("tile").label.nunique()
+    tiles = np.array(sorted(both.index[both == 2]))
+    picked, cities = [], set()
+    for tile in rng.permutation(tiles):
+        rows = ok[ok.tile == tile]
+        if rows.city.iloc[0] in cities:
+            continue
+        cities.add(rows.city.iloc[0])
+        for label in (1, DESTROYED):
+            picked.append((rng.choice(rows.index[rows.label == label].to_numpy()), len(cities)))
+        if len(cities) == n:
+            break
+    if len(cities) < n:
+        raise ValueError(f"only {len(cities)} settlements have both classes, {n} needed")
+    out = frame.loc[[i for i, _ in picked]].copy()
+    out["pair"] = [p for _, p in picked]
+    return out

@@ -2,7 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bright_al.error_analysis import crop_window, cut, display_order, draw_sample, groups, stretch
+from bright_al.error_analysis import (crop_window, cut, display_order, draw_sample, groups, reference_pairs,
+                                      stretch)
 
 
 def test_groups_need_every_seed_to_agree():
@@ -91,3 +92,23 @@ def test_stretch():
     assert stretch(sar, 10, 20).tolist() == [0, 0, 255, 255]
     assert stretch(np.array([15]), 10, 20).tolist() == [128]
     assert stretch(sar, 5, 5).sum() == 0
+
+
+def test_reference_pairs_one_of_each_class_per_tile_and_distinct_cities():
+    rows = []
+    for t, city in enumerate(["a", "a", "b", "c", "d", "e"]):
+        for label in (1, 1, 2, 3, 3):
+            rows.append({"tile": f"t{t}", "city": city, "label": label, "area_m2": 400.0, "tile_edge": False})
+    rows += [{"tile": "t6", "city": "f", "label": 1, "area_m2": 400.0, "tile_edge": False},
+             {"tile": "t6", "city": "f", "label": 3, "area_m2": 50.0, "tile_edge": False},   # too small
+             {"tile": "t7", "city": "g", "label": 1, "area_m2": 400.0, "tile_edge": False},
+             {"tile": "t7", "city": "g", "label": 3, "area_m2": 400.0, "tile_edge": True}]   # on the edge
+    f = pd.DataFrame(rows)
+    out = reference_pairs(f, np.random.default_rng(0), min_area=300, n=4)
+    assert len(out) == 8 and sorted(out.pair) == [1, 1, 2, 2, 3, 3, 4, 4]
+    for _, p in out.groupby("pair"):
+        assert sorted(p.label) == [1, 3] and p.tile.nunique() == 1
+    assert out.groupby("pair").city.first().is_unique and not set(out.tile) & {"t6", "t7"}
+    assert out.equals(reference_pairs(f, np.random.default_rng(0), min_area=300, n=4))
+    with pytest.raises(ValueError, match="settlements"):
+        reference_pairs(f, np.random.default_rng(0), min_area=300, n=6)
