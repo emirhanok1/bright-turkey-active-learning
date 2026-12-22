@@ -1,13 +1,14 @@
 import hashlib
 import io
 import json
+import os
 import zipfile
 
 import numpy as np
 import pytest
 from PIL import Image
 
-from bright_al.dataset import DatasetSpec, build
+from bright_al.dataset import DatasetSpec, Selector, build, extract_images
 
 SIZE = 16
 TILES = ["turkey-earthquake_00000001", "turkey-earthquake_00000002", "noto-earthquake_00000005",
@@ -85,3 +86,24 @@ def test_limit_takes_the_first_labelled_tiles_per_event(server, tmp_path):
     log = build(spec_for(url, md5, limit=1), tmp_path / "out", tmp_path / "cache")
     assert log["tiles"] == {"turkey-earthquake": 1, "noto-earthquake": 1}
     assert (tmp_path / "out" / "target" / "turkey-earthquake_00000001_building_damage.tif").exists()
+
+
+def test_extract_images_resumes_by_skipping_verified_files(server, tmp_path):
+    root, url = server
+    spec = spec_for(url, publish(root))
+    sel = Selector(spec.events)
+    sel.subset = set(TILES[:2])
+    out = tmp_path / "out"
+    for folder in ("pre-event", "post-event"):
+        (out / folder).mkdir(parents=True)
+    extract_images(spec, out, sel)
+    kept, broken = (out / "pre-event" / f"{t}_pre_disaster.tif" for t in TILES[:2])
+    os.utime(kept, ns=(10**9, 10**9))
+    right = broken.read_bytes()
+    broken.write_bytes(b"broken")
+    (out / "post-event" / f"{TILES[0]}_post_disaster.tif").unlink()
+    steps = extract_images(spec, out, sel, skip_verified=True)
+    assert (steps["pre-event"]["files"], steps["pre-event"]["skipped_verified"]) == (1, 1)
+    assert (steps["post-event"]["files"], steps["post-event"]["skipped_verified"]) == (1, 1)
+    assert broken.read_bytes() == right and kept.stat().st_mtime_ns == 10**9
+    assert (out / "post-event" / f"{TILES[0]}_post_disaster.tif").exists()

@@ -1,5 +1,6 @@
 """Fetches the pre-event optical and post-event SAR images of the error-analysis tiles (tiles.txt) from the
 Hugging Face mirror; every member's size and CRC32 must equal the Zenodo v2.4 archive's (bright_al.dataset).
+Files already on disk with the reference size and CRC32 are kept, so an interrupted fetch resumes.
 
 Run from the repo root (it writes downloaded data, hence -I):
   python -I scripts/fetch_error_tiles.py [--tiles outputs/error_analysis/tiles.txt] [--out data/raw/error_tiles]
@@ -28,7 +29,7 @@ def main():
     sel.subset = tiles
     for folder in IMAGE_ZIPS.values():
         (a.out / folder).mkdir(parents=True, exist_ok=True)
-    steps = extract_images(DatasetSpec(events=(EVENT,)), a.out, sel)
+    steps = extract_images(DatasetSpec(events=(EVENT,)), a.out, sel, skip_verified=True)
     for folder in IMAGE_ZIPS.values():
         got = {p.name.rsplit("_", 2)[0] for p in (a.out / folder).glob("*.tif")}
         if got != tiles:

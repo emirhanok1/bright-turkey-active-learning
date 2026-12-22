@@ -10,6 +10,7 @@ import shutil
 import sys
 import time
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -115,7 +116,12 @@ def _extract_chunk(url: str, names: list[str], folder: Path) -> int:
     return len(names)
 
 
-def extract_images(spec: DatasetSpec, out: Path, sel: Selector) -> dict:
+def _matches(path: Path, size: int, crc: int) -> bool:
+    return path.exists() and path.stat().st_size == size and zlib.crc32(path.read_bytes()) == crc
+
+
+def extract_images(spec: DatasetSpec, out: Path, sel: Selector, skip_verified: bool = False) -> dict:
+    """skip_verified: keep files already in `out` whose size and CRC32 equal the reference (resumes a fetch)."""
     steps = {}
     for name, folder in IMAGE_ZIPS.items():
         t0 = time.perf_counter()
@@ -127,13 +133,19 @@ def extract_images(spec: DatasetSpec, out: Path, sel: Selector) -> dict:
         differ = [i.filename for i in infos if reference.get(Path(i.filename).name) != (i.file_size, i.CRC)]
         if differ or len(infos) != len(reference):
             raise IOError(f"{name}: {len(differ)} members differ from the reference archive")
+        skipped = [i for i in infos if skip_verified and _matches(out / folder / Path(i.filename).name,
+                                                                   *reference[Path(i.filename).name])]
+        infos = [i for i in infos if i not in skipped]
         names = [i.filename for i in infos]
         with ThreadPoolExecutor(spec.workers) as pool:
             done = sum(pool.map(lambda chunk: _extract_chunk(spec.images_url.format(name), chunk, out / folder),
                                 [names[k::spec.workers] for k in range(spec.workers)]))
         mb, sec = sum(i.compress_size for i in infos) / 1e6, time.perf_counter() - t0
         steps[folder] = {"files": done, "crc_matches_reference": True, "mb": round(mb, 1), "seconds": round(sec, 1)}
-        print(f"{name}: {done} files, size+CRC32 equal to the reference, {mb:.0f} MB in {sec:.0f} s", flush=True)
+        if skip_verified:
+            steps[folder]["skipped_verified"] = len(skipped)
+        print(f"{name}: {done} files, size+CRC32 equal to the reference, {mb:.0f} MB in {sec:.0f} s"
+              + (f"; {len(skipped)} already verified" if skip_verified else ""), flush=True)
     return steps
 
 

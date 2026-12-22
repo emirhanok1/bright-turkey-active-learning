@@ -28,6 +28,28 @@ SEED, PER_GROUP, REPEATS = 0, 40, 10
 EDGES = ["edge_left", "edge_right", "edge_top", "edge_bottom"]
 
 
+def load_test(core_roots, upper_root, manifest_path, buildings_path):
+    """Every test building (tile, ann_id, label, city, area_m2, tile_edge) and the checked labels of the upper
+    bound (epoch 3) and the three core arms at 5 %, each (seeds, buildings), on the core runs' building order."""
+    _, seeds, keys, truth, P, _, _ = load(core_roots)
+    agg = vote_aggregator([p for r in (*core_roots, upper_root) for p in (r / "configs").glob("*.yaml")])
+    upper = []
+    for s in seeds:
+        run = upper_root / "runs" / f"p1_upper_bound_s{s}" / "full"
+        last = max(int(p.stem.split("_r")[1]) for p in run.glob("result_r*.json"))
+        if last != UPPER_EPOCH:
+            raise ValueError(f"{run}: the upper bound is epoch {UPPER_EPOCH}, the folder ends at {last}")
+        upper.append(aligned(last_round(run, agg), keys, truth, f"upper bound s{s}").pred.to_numpy())
+    manifest = SplitManifest.load(manifest_path)
+    blds = keys.merge(pd.read_csv(buildings_path), on=KEY, how="left")
+    if blds.area_m2.isna().any() or not np.array_equal(blds.label.to_numpy(), truth):
+        raise ValueError("building table does not match the test buildings")
+    frame = pd.DataFrame({"tile": keys.tile.to_numpy(), "ann_id": keys.ann_id.to_numpy(), "label": truth,
+                          "city": [manifest[t].city for t in keys.tile], "area_m2": blds.area_m2.to_numpy(),
+                          "tile_edge": blds[EDGES].any(axis=1).to_numpy()})
+    return frame, {"upper_bound": np.stack(upper), **P}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--core-roots", nargs="+", required=True, type=Path)
@@ -38,26 +60,12 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
-    _, seeds, keys, truth, P, _, _ = load(a.core_roots)
-    agg = vote_aggregator([p for r in (*a.core_roots, a.upper_root) for p in (r / "configs").glob("*.yaml")])
-    upper = []
-    for s in seeds:
-        run = a.upper_root / "runs" / f"p1_upper_bound_s{s}" / "full"
-        last = max(int(p.stem.split("_r")[1]) for p in run.glob("result_r*.json"))
-        if last != UPPER_EPOCH:
-            raise ValueError(f"{run}: the upper bound is epoch {UPPER_EPOCH}, the folder ends at {last}")
-        upper.append(aligned(last_round(run, agg), keys, truth, f"upper bound s{s}").pred.to_numpy())
-    upper = np.stack(upper)
-
-    manifest = SplitManifest.load(a.manifest)
-    blds = keys.merge(pd.read_csv(a.buildings), on=KEY, how="left")
-    if blds.area_m2.isna().any() or not np.array_equal(blds.label.to_numpy(), truth):
-        raise ValueError("building table does not match the test buildings")
-    frame = pd.DataFrame({"tile": keys.tile.to_numpy(), "ann_id": keys.ann_id.to_numpy(), "label": truth,
-                          "city": [manifest[t].city for t in keys.tile], "area_m2": blds.area_m2.to_numpy(),
-                          "tile_edge": blds[EDGES].any(axis=1).to_numpy(), "group": groups(truth, upper),
-                          "upper_calls": (upper == 3).sum(axis=0),
-                          **{f"{arm}_calls": (P[arm] == 3).sum(axis=0) for arm in P}})
+    frame, models = load_test(a.core_roots, a.upper_root, a.manifest, a.buildings)
+    upper = models.pop("upper_bound")
+    frame["group"] = groups(frame.label.to_numpy(), upper)
+    frame["upper_calls"] = (upper == 3).sum(axis=0)
+    for arm, pred in models.items():
+        frame[f"{arm}_calls"] = (pred == 3).sum(axis=0)
     print("group sizes:", frame.group.value_counts().to_dict())
 
     rng = np.random.default_rng(SEED)
