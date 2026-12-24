@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRIGHT Türkiye 2023: bina hasarı tahmin haritası (prototip)</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{--ink:#14171c;--mut:#5b6270;--line:#d7dbe0;--bg:#fff;--warn:#fff4e5;--warn-line:#e0a03a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
+body{display:grid;grid-template-rows:auto 1fr auto;height:100vh}
+header{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+h1{font-size:17px;margin:0;font-weight:650;flex:1 1 320px}
+label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
+select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:36px}
+.warn{grid-column:1/-1;margin:0;padding:6px 14px;background:var(--warn);border-bottom:1px solid var(--warn-line);font-size:13.5px}
+#map{position:relative;min-height:0}
+.panel{position:absolute;top:10px;left:10px;z-index:2;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-width:300px;font-size:13.5px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.panel h2{font-size:14px;margin:0 0 6px}
+.key{display:grid;grid-template-columns:16px 1fr auto;gap:4px 8px;align-items:center}
+.sw{width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.25)}
+.num{font-variant-numeric:tabular-nums;color:var(--mut)}
+.stat{margin:8px 0 0;color:var(--mut)}
+#status{margin:6px 0 0;color:#b42318;min-height:0}
+footer{padding:6px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}
+.maplibregl-popup-content{font-size:13px;line-height:1.45;padding:10px 12px}
+.maplibregl-popup-content table{border-collapse:collapse}
+.maplibregl-popup-content td{padding:1px 8px 1px 0}
+@media(max-width:640px){.panel{max-width:calc(100% - 20px)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>BRIGHT Türkiye 2023 depremi: bina hasarı tahmin haritası (prototip)</h1>
+  <label>Yerleşim <select id="city"></select></label>
+  <label>Katman <select id="layer">
+    <option value="random" selected>Rastgele seçim, %5 etiket</option>
+    <option value="entropy">Entropi, %5 etiket</option>
+    <option value="kcenter">k-center, %5 etiket</option>
+    <option value="truth">Gerçek etiket (BRIGHT)</option>
+  </select></label>
+  <p class="warn">Bu harita araştırma amaçlı geliştirilmiş bir prototiptir. Gösterilen tahminler resmî bina hasar tespit sonuçları değildir.</p>
+</header>
+<div id="map">
+  <div class="panel" aria-live="polite">
+    <h2 id="ptitle">Yükleniyor…</h2>
+    <div class="key">
+      <span class="sw" style="background:#cfd4da"></span><span>Hasarsız</span><span class="num" id="n1"></span>
+      <span class="sw" style="background:#f0a030"></span><span>Hasarlı</span><span class="num" id="n2"></span>
+      <span class="sw" style="background:#8b0a1e"></span><span>Yıkılmış</span><span class="num" id="n3"></span>
+    </div>
+    <p class="stat" id="stat"></p>
+    <p id="status"></p>
+  </div>
+</div>
+<footer>
+  Yalnız test bölgesindeki binalar gösterilir. Ayak izleri ve gerçek etiketler: BRIGHT (Chen vd., 2025; Zenodo 20072020), CC BY-NC 4.0, ticari olmayan kullanım.
+  Tahminler: BRIGHT'ın olaylar arası DamageFormer modelinin, etiketlenen binaların %5'iyle ince ayarlı hali (her strateji için tohum 0; modeller test sonucuna bakılmadan önceden sabitlendi). Binaya tıklayınca üç modelin tahmini ve "yıkılmış" olasılığı görünür.
+</footer>
+<script>
+{
+  const CITY = {adiyaman: "Adıyaman", antakya: "Antakya", gaziantep: "Gaziantep", islahiye: "İslahiye",
+    kahramanmaras: "Kahramanmaraş", malatya: "Malatya", osmaniye: "Osmaniye"};
+  const CLASS = {1: "hasarsız", 2: "hasarlı", 3: "yıkılmış"};
+  const LAYER = {truth: "Gerçek etiket (BRIGHT)", random: "Rastgele seçim, %5 etiket", entropy: "Entropi, %5 etiket",
+    kcenter: "k-center, %5 etiket"};
+  const COLOR = ["match", ["get", "VAR"], 3, "#8b0a1e", 2, "#f0a030", "#cfd4da"];
+  const $ = id => document.getElementById(id);
+  let index = {}, city = "antakya";
+  const loaded = new Set();
+
+  const map = new maplibregl.Map({
+    container: "map", style: "https://tiles.openfreemap.org/styles/positron",
+    center: [36.16, 36.2], zoom: 13, attributionControl: {compact: false},
+  });
+  map.addControl(new maplibregl.NavigationControl({showCompass: false}), "top-right");
+  map.addControl(new maplibregl.ScaleControl({unit: "metric"}), "bottom-right");
+  map.on("error", e => { if (/style|tiles/.test(String(e?.error?.message || ""))) $("status").textContent = "Altlık harita yüklenemedi; binalar yine görünür."; });
+
+  const layer = () => $("layer").value;
+  const fill = v => JSON.parse(JSON.stringify(COLOR).replace("VAR", v));
+
+  function panel() {
+    const v = layer(), c = index[city];
+    if (!c) return;
+    $("ptitle").textContent = `${CITY[city]} · ${LAYER[v]}`;
+    for (const k of [1, 2, 3]) $(`n${k}`).textContent = c.counts[v][k].toLocaleString("tr-TR");
+    const t = c.counts.truth[3];
+    $("stat").textContent = v === "truth" ? `${c.buildings.toLocaleString("tr-TR")} bina, ${t} yıkılmış.`
+      : `Yıkılmış denen ${c.counts[v][3]}; bunların ${c.hits[v]} tanesi gerçekten yıkılmış (gerçek: ${t}).`;
+  }
+
+  function paint() {
+    for (const id of loaded) map.setPaintProperty(`${id}-fill`, "fill-color", fill(layer()));
+    panel();
+  }
+
+  async function show(name) {
+    city = name;
+    const c = index[name];
+    map.fitBounds([[c.bounds[0], c.bounds[1]], [c.bounds[2], c.bounds[3]]], {padding: 40, duration: 600});
+    panel();
+    if (loaded.has(name)) return;
+    loaded.add(name);
+    try {
+      map.addSource(name, {type: "geojson", data: `data/${name}.geojson`});
+      map.addLayer({id: `${name}-fill`, type: "fill", source: name,
+        paint: {"fill-color": fill(layer()), "fill-opacity": 0.85}});
+      map.addLayer({id: `${name}-line`, type: "line", source: name, minzoom: 15,
+        paint: {"line-color": "#3c4350", "line-width": 0.4, "line-opacity": 0.6}});
+      map.on("click", `${name}-fill`, e => {
+        const p = e.features[0].properties;
+        const row = (k, label) => `<tr><td>${label}</td><td><b>${CLASS[p[k]]}</b></td><td>${(p[k + "_p"] * 100).toFixed(1)}%</td></tr>`;
+        new maplibregl.Popup({maxWidth: "320px"}).setLngLat(e.lngLat).setHTML(
+          `<div>Bina ${p.id} · ${p.area} m²</div><div>Gerçek etiket: <b>${CLASS[p.truth]}</b></div>
+           <table><tr><td></td><td>Tahmin</td><td>Yıkılmış olasılığı</td></tr>
+           ${row("random", "Rastgele")}${row("entropy", "Entropi")}${row("kcenter", "k-center")}</table>`).addTo(map);
+      });
+      map.on("mouseenter", `${name}-fill`, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", `${name}-fill`, () => { map.getCanvas().style.cursor = ""; });
+    } catch (e) {
+      loaded.delete(name);
+      $("status").textContent = "Bina katmanı yüklenemedi; sayfayı yenile.";
+    }
+  }
+
+  $("layer").addEventListener("change", paint);
+  $("city").addEventListener("change", e => show(e.target.value));
+
+  map.on("load", async () => {
+    try {
+      index = await (await fetch("data/index.json")).json();
+    } catch (e) {
+      $("ptitle").textContent = "Veri yüklenemedi";
+      return;
+    }
+    const names = Object.keys(index).sort((a, b) => CITY[a].localeCompare(CITY[b], "tr"));
+    $("city").innerHTML = names.map(n => `<option value="${n}"${n === city ? " selected" : ""}>${CITY[n]}</option>`).join("");
+    show(city);
+  });
+}
+</script>
+</body>
+</html>
