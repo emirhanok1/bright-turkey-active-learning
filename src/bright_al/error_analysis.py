@@ -152,23 +152,27 @@ def percentile_ranks(sar: np.ndarray, valid: np.ndarray) -> np.ndarray:
     return out
 
 
-def building_signals(ids: np.ndarray, k: int, ranks: np.ndarray, attach_px: int, ring_px: int,
+def building_signals(footprint, cover: np.ndarray, ranks: np.ndarray, attach_px: int, ring_px: int,
                      min_valid: float = 0.5) -> dict:
-    """Attachment and SAR measures (A1, A3-A6) of the building whose pixels are ids == k (k >= 1, 0 = none).
+    """Attachment and SAR measures (A1, A3-A6) of one building.
 
-    attached: another building's pixel within attach_px of the footprint. The ring is every non-footprint pixel
-    within ring_px. SAR measures are NaN when under min_valid of the footprint or ring pixels have a rank."""
+    footprint: (y0, x0, mask) as returned by footprints.rasterize; cover: how many buildings of the tile cover
+    each pixel (this one included), so overlapping footprints count as attached. attached: another building's
+    pixel within attach_px of the footprint. The ring is every non-footprint pixel within ring_px. SAR measures
+    are NaN when under min_valid of the footprint or ring pixels have a rank."""
     from scipy import ndimage
-    ys, xs = np.nonzero(ids == k)
-    if ys.size == 0:
-        raise ValueError(f"building {k} has no pixels")
+    fy, fx, mask = footprint
+    if not mask.any():
+        raise ValueError("building has no pixels")
     pad = max(attach_px, ring_px) + 1
-    y0, x0 = max(ys.min() - pad, 0), max(xs.min() - pad, 0)
-    y1, x1 = min(ys.max() + pad + 1, ids.shape[0]), min(xs.max() + pad + 1, ids.shape[1])
-    win, r = ids[y0:y1, x0:x1], ranks[y0:y1, x0:x1]
-    own = win == k
+    y0, x0 = max(fy - pad, 0), max(fx - pad, 0)
+    y1, x1 = min(fy + mask.shape[0] + pad, cover.shape[0]), min(fx + mask.shape[1] + pad, cover.shape[1])
+    own = np.zeros((y1 - y0, x1 - x0), dtype=bool)
+    own[fy - y0:fy - y0 + mask.shape[0], fx - x0:fx - x0 + mask.shape[1]] = mask
+    others = cover[y0:y1, x0:x1] - own > 0
+    r = ranks[y0:y1, x0:x1]
     dist = ndimage.distance_transform_edt(~own)
-    attached = bool(((win != 0) & ~own & (dist <= attach_px)).any())
+    attached = bool((others & (dist <= attach_px)).any())
     fp, ring = r[own], r[~own & (dist <= ring_px)]
     nan = float("nan")
     out = {"attached": attached, "sar_median": nan, "fp_bright": nan, "ring_bright": nan, "ring_dark": nan}

@@ -38,15 +38,14 @@ def tile_measures(store: TileStore, labels, tile: str, ann_ids) -> list[dict]:
     if sar.shape != (labels.height, labels.width):
         raise ValueError(f"{tile}: SAR and label sizes differ")
     ranks = percentile_ranks(sar, ~nodata_mask(sar))
-    ids = np.zeros(sar.shape, dtype=np.int32)
-    index = {}
-    for k, b in enumerate(labels.buildings, start=1):
-        y0, x0, mask = rasterize(b.polygon, labels.width, labels.height)
-        ids[y0:y0 + mask.shape[0], x0:x0 + mask.shape[1]][mask] = k
-        index[b.ann_id] = k
+    cover = np.zeros(sar.shape, dtype=np.int32)
+    footprints = {}
+    for b in labels.buildings:
+        y0, x0, mask = footprints[b.ann_id] = rasterize(b.polygon, labels.width, labels.height)
+        cover[y0:y0 + mask.shape[0], x0:x0 + mask.shape[1]] += mask
     px = labels.georef["pixel_size_lon"]
     attach_px, ring_px = int(round(ATTACH_M / px)), int(round(RING_M / px))
-    return [{"tile": tile, "ann_id": a, **building_signals(ids, index[a], ranks, attach_px, ring_px)}
+    return [{"tile": tile, "ann_id": a, **building_signals(footprints[a], cover, ranks, attach_px, ring_px)}
             for a in ann_ids]
 
 

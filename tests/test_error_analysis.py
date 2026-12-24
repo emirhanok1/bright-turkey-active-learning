@@ -145,22 +145,25 @@ def test_percentile_ranks_use_mid_ranks_over_valid_pixels():
     assert np.isnan(r[1, 1]) and np.allclose([r[0, 0], r[1, 0]], [100 / 3, 250 / 3])
 
 
-def test_building_signals_attachment_and_sar_measures():
-    ids = np.zeros((40, 40), dtype=np.int32)
-    ids[10:20, 10:20] = 1
-    ids[10:20, 21:30] = 2      # one pixel gap: attached at 1 px
-    ids[35:38, 35:38] = 3      # far away
-    ranks = np.full(ids.shape, 50.0)
+def test_building_signals_attachment_overlap_and_sar_measures():
+    def square(y, x, h, w):
+        return y, x, np.ones((h, w), dtype=bool)
+    b1, b2, b3, b4 = square(10, 10, 10, 10), square(10, 21, 10, 9), square(35, 35, 3, 3), square(30, 2, 4, 4)
+    cover = np.zeros((40, 40), dtype=np.int32)
+    for y, x, m in (b1, b2, b3, b4, square(31, 3, 2, 2)):   # the last one lies inside b4
+        cover[y:y + m.shape[0], x:x + m.shape[1]] += m
+    ranks = np.full(cover.shape, 50.0)
     ranks[10:20, 10:15] = 95   # half of building 1 is bright
     ranks[5:10, 10:20] = 5     # dark strip just above building 1
-    s1 = building_signals(ids, 1, ranks, attach_px=2, ring_px=5)
+    s1 = building_signals(b1, cover, ranks, attach_px=2, ring_px=5)
     assert s1["attached"] and s1["fp_bright"] == 0.5 and s1["sar_median"] == 72.5
     assert 0 < s1["ring_dark"] < 1 and s1["ring_bright"] == 0
-    assert not building_signals(ids, 3, ranks, attach_px=2, ring_px=1)["attached"]
-    ranks[ids == 1] = np.nan
-    assert np.isnan(building_signals(ids, 1, ranks, attach_px=2, ring_px=5)["sar_median"])
+    assert not building_signals(b3, cover, ranks, attach_px=2, ring_px=1)["attached"]
+    assert building_signals(b4, cover, ranks, attach_px=0, ring_px=1)["attached"]   # overlap
+    ranks[10:20, 10:20] = np.nan
+    assert np.isnan(building_signals(b1, cover, ranks, attach_px=2, ring_px=5)["sar_median"])
     with pytest.raises(ValueError, match="no pixels"):
-        building_signals(ids, 9, ranks, attach_px=2, ring_px=5)
+        building_signals((0, 0, np.zeros((2, 2), dtype=bool)), cover, ranks, attach_px=2, ring_px=5)
 
 
 def test_compare_plain_and_standardised_differences():
