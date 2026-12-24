@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bright_al.error_analysis import (crop_window, cut, display_order, draw_sample, groups, reference_pairs,
-                                      stretch)
+from bright_al.error_analysis import (building_signals, check_items, compare, crop_window, cut, display_order,
+                                      draw_sample, groups, nodata_mask, percentile_ranks, reference_pairs, stretch)
 
 
 def test_groups_need_every_seed_to_agree():
@@ -115,3 +115,63 @@ def test_reference_pairs_one_of_each_class_per_tile_and_distinct_cities():
     assert out.equals(reference_pairs(f, np.random.default_rng(0), min_area=300, n=4))
     with pytest.raises(ValueError, match="settlements"):
         reference_pairs(f, np.random.default_rng(0), min_area=300, n=6)
+
+
+def test_check_items_takes_the_first_k_per_group_and_the_partners_of_the_chosen_ya():
+    rows = [("b01", "KY", ""), ("b02", "YA", ""), ("b03", "BY", ""), ("b04", "DY", "b02"), ("b05", "KY", ""),
+            ("b06", "YA", ""), ("b07", "BY", ""), ("b08", "DY", "b06"), ("b09", "YA", ""), ("b10", "DY", "b09")]
+    sample = pd.DataFrame(rows, columns=["item", "group", "partner"]).sample(frac=1, random_state=0)
+    assert check_items(sample, k=2) == ["b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08"]
+    with pytest.raises(ValueError, match="fewer than"):
+        check_items(sample, k=3)
+    with pytest.raises(ValueError, match="partner"):
+        check_items(sample[sample.item != "b08"], k=2)
+
+
+def test_nodata_mask_flags_only_large_zero_regions():
+    sar = np.full((200, 200), 50, dtype=np.uint8)
+    sar[:, :60] = 0          # 12,000 px block: no data
+    sar[150, 150] = 0        # isolated dark pixel: valid
+    m = nodata_mask(sar)
+    assert m[:, :60].all() and not m[:, 60:].any()
+
+
+def test_percentile_ranks_use_mid_ranks_over_valid_pixels():
+    sar = np.array([[0, 0], [1, 2]], dtype=np.uint8)
+    valid = np.ones_like(sar, dtype=bool)
+    assert np.allclose(percentile_ranks(sar, valid), [[25, 25], [62.5, 87.5]])
+    valid[1, 1] = False
+    r = percentile_ranks(sar, valid)
+    assert np.isnan(r[1, 1]) and np.allclose([r[0, 0], r[1, 0]], [100 / 3, 250 / 3])
+
+
+def test_building_signals_attachment_and_sar_measures():
+    ids = np.zeros((40, 40), dtype=np.int32)
+    ids[10:20, 10:20] = 1
+    ids[10:20, 21:30] = 2      # one pixel gap: attached at 1 px
+    ids[35:38, 35:38] = 3      # far away
+    ranks = np.full(ids.shape, 50.0)
+    ranks[10:20, 10:15] = 95   # half of building 1 is bright
+    ranks[5:10, 10:20] = 5     # dark strip just above building 1
+    s1 = building_signals(ids, 1, ranks, attach_px=2, ring_px=5)
+    assert s1["attached"] and s1["fp_bright"] == 0.5 and s1["sar_median"] == 72.5
+    assert 0 < s1["ring_dark"] < 1 and s1["ring_bright"] == 0
+    assert not building_signals(ids, 3, ranks, attach_px=2, ring_px=1)["attached"]
+    ranks[ids == 1] = np.nan
+    assert np.isnan(building_signals(ids, 1, ranks, attach_px=2, ring_px=5)["sar_median"])
+    with pytest.raises(ValueError, match="no pixels"):
+        building_signals(ids, 9, ranks, attach_px=2, ring_px=5)
+
+
+def test_compare_plain_and_standardised_differences():
+    group = np.array(["a"] * 4 + ["b"] * 6)
+    strata = np.array([0, 0, 0, 1, 0, 1, 1, 1, 1, 1])
+    values = np.array([1.0, 1.0, 1.0, 5.0, 0.0, 4.0, 4.0, 4.0, 4.0, np.nan])
+    unit = np.arange(10) % 5
+    plain = compare(values, group, unit, "a", "b", n_resamples=500)
+    assert plain["n_a"] == 4 and plain["n_b"] == 5
+    assert np.isclose(plain["diff"], 2.0 - 16 / 5) and plain["lo"] <= plain["diff"] <= plain["hi"]
+    std = compare(values, group, unit, "a", "b", strata=strata, n_resamples=500)
+    # b standardised to a's shares (3/4 in stratum 0, 1/4 in stratum 1): 0.75 * 0 + 0.25 * 4 = 1
+    assert np.isclose(std["mean_b"], 1.0) and np.isclose(std["diff"], 1.0)
+    assert compare(values, group, unit, "a", "b", n_resamples=500) == plain

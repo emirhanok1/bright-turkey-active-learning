@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etiket incelemesi</title>
+<meta name="claude:search" content="Binaları tek tek gösteren kısa bir işaretleme aracı. Her binada olay öncesi ve olay sonrası optik kesit, gizlenebilen ayak izi çizgisi ve tek soru var: bina sağlam mı, hasarlı mı, yıkılmış mı. 1–4 tuşlarıyla cevaplanır, cevaplar kaydedilir. Görüntü etiketleme, etiket kontrolü.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e7e9ee);--mut:light-dark(#596070,#9ca3af);--line:light-dark(#d8dbe1,#2b313b);--soft:light-dark(#f2f4f7,#171b22);--acc:light-dark(#c1121f,#ff5c62);--blue:light-dark(#0b4f8a,#72b4f0)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+header{border-bottom:1px solid var(--line);padding:14px 16px}
+header div,main,footer{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.05;font-weight:600;margin:0 0 10px}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue)}
+.count{margin:6px 0 0;color:var(--mut);font-size:14px}
+main{display:grid;gap:18px;padding:18px 16px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:1000px}
+body.sar .figs{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none}
+#sarfig{display:none}
+body.sar #sarfig{display:block}
+figure{margin:0}
+.frame{position:relative;aspect-ratio:1;background:#000;border-radius:4px;overflow:hidden}
+.frame img,.frame svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.frame polygon{fill:none;stroke:var(--acc);stroke-width:1.6;vector-effect:non-scaling-stroke}
+body.nofp .frame svg{display:none}
+figcaption{font-size:14px;color:var(--mut);margin-top:4px}
+.edge{color:var(--acc)}
+.meta{margin:0;font-size:16px}
+.tools{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}
+.tools label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.tools input{width:20px;height:20px;accent-color:var(--blue)}
+.q p{margin:0 0 4px;font-weight:600;font-size:18px}
+.q small{display:block;color:var(--mut);font-size:14px;line-height:1.4;margin:0 0 10px;max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:760px}
+button{font:inherit;font-size:16px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+.opts kbd{font:600 13px/1 ui-monospace,monospace;color:var(--mut);margin-right:6px}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button[aria-pressed=true] kbd{color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:760px}
+nav span{flex:1;text-align:center;color:var(--mut);font-size:15px}
+#status{min-height:1.5em;margin:0;font-size:14px;color:var(--mut)}
+#status.err{color:var(--acc)}
+#done{display:none;margin:0;padding:10px 12px;border-left:4px solid var(--blue);background:var(--soft);max-width:760px}
+footer{padding:0 16px 32px}
+.ref{max-width:1240px;margin:14px auto 0;padding:0 16px}
+.ref summary{color:var(--blue)}
+.pairs{display:grid;gap:18px;padding:6px 0 10px}
+.pairs h3{font-size:17px;margin:0 0 6px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;max-width:760px}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details p,details li{max-width:70ch}
+@media(max-width:640px){.figs,body.sar .figs{grid-template-columns:minmax(0,1fr)}.opts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Etiket incelemesi</h1>
+  <div class="bar"><i id="bar"></i></div>
+  <p class="count" id="count">Binalar yükleniyor…</p>
+</div></header>
+<details class="ref" id="refcard">
+  <summary>Örnek kartı: eğitim alanından 4 hasarsız ve 4 yıkılmış bina (önce buna bak)</summary>
+  <p>Bu binalar test alanında değil, eğitim havuzundan; etiketleri BRIGHT'tan. Her yerleşimde aynı karodan bir hasarsız ve bir yıkılmış bina var: solda olay öncesi, sağda olay sonrası optik.</p>
+  <div class="pairs" id="pairs">Yükleniyor…</div>
+</details>
+<main>
+  <section class="figs" aria-label="Görüntüler">
+    <figure><div class="frame"><img id="pre" alt="Olay öncesi optik görüntü"><svg aria-hidden="true"><polygon></polygon></svg></div><figcaption>Olay öncesi optik</figcaption></figure>
+    <figure><div class="frame"><img id="post" alt="Olay sonrası optik görüntü"><svg aria-hidden="true"><polygon></polygon></svg></div><figcaption>Olay sonrası optik</figcaption></figure>
+    <figure id="sarfig"><div class="frame"><img id="sar" alt="Olay sonrası SAR görüntüsü"><svg aria-hidden="true"><polygon></polygon></svg></div><figcaption>Olay sonrası SAR (yumuşatılmış)</figcaption></figure>
+  </section>
+  <p class="meta" id="meta"></p>
+  <p class="meta" id="imgnote" role="status"></p>
+  <div class="tools">
+    <label><input type="checkbox" id="showfp" checked> Ayak izini göster (F)</label>
+    <label><input type="checkbox" id="showsar"> SAR'ı da göster</label>
+  </div>
+  <section class="q" aria-label="Soru">
+    <p id="qt">Olay sonrası optiğe göre bina:</p>
+    <small>Sağlam: çatı ve duvarlar yerinde. Hasarlı: ayakta ama kısmen çökmüş, çatıda delik ya da çevresinde enkaz var. Yıkılmış: çökmüş, yerinde enkaz yığını. Görüntü bulanıksa ya da seçemiyorsan Karar veremiyorum. Cevap verince sonraki bina gelir.</small>
+    <div class="opts" role="group" aria-labelledby="qt" id="opts"></div>
+  </section>
+  <nav>
+    <button id="prev" type="button">← Önceki</button>
+    <span id="where"></span>
+    <button id="next" type="button">Sonraki →</button>
+  </nav>
+  <button id="open" type="button" style="max-width:760px">İlk boş binaya git</button>
+  <p id="status" role="status">Kayıtlar yükleniyor…</p>
+  <p id="done">Bütün gösterimler işaretlendi. Claude'a haber verebilirsin.</p>
+</main>
+<footer>
+  <details>
+    <summary>Nasıl işaretlenir</summary>
+    <ul>
+      <li>Binalar karışık sırayla gelir. Kırmızı çizgi BRIGHT'taki ayak izidir; BRIGHT'ın etiketi ve modelin tahmini bu sayfada gösterilmez.</li>
+      <li>Olay sonrası optik Maxar'ın açık verisinden, depremden birkaç gün sonra çekildi. Çoğu eğik açıyla çekildi (30–45°): ayak izi binanın yere oturduğu yeri gösterir; ayakta duran yüksek binanın çatısı oradan metrelerce kayık görünür, yıkılmış binanın enkazı ise ayak izinin üstünde kalır. Binayı çevresinden tanı.</li>
+      <li>Klavye: 1 Sağlam, 2 Hasarlı, 3 Yıkılmış, 4 Karar veremiyorum. ← ve → binalar arasında gezer, F ayak izini açıp kapatır.</li>
+      <li>Aynı düğmeye ikinci kez basarsan cevap silinir. Her cevap hemen kaydedilir; sayfayı kapatıp açınca kaldığın yerden devam edersin.</li>
+      <li>Birkaç bina tutarlılık için ikinci kez gelir; ilk cevabını hatırlamaya çalışma, yeniden bak.</li>
+    </ul>
+    <p>Görüntüler: BRIGHT (Zenodo 20072020), optik CC BY-NC 4.0, SAR CC BY 4.0; olay sonrası optik Maxar Open Data, CC BY-NC 4.0. Yalnız araştırma içindir; paylaşma.</p>
+  </details>
+</footer>
+<script>
+{
+  const CITY = {adiyaman: "Adıyaman", antakya: "Antakya", gaziantep: "Gaziantep", islahiye: "İslahiye",
+    kahramanmaras: "Kahramanmaraş", malatya: "Malatya", osmaniye: "Osmaniye"};
+  const OPTS = [["intact", "Sağlam"], ["damaged", "Hasarlı"], ["destroyed", "Yıkılmış"], ["cant", "Karar veremiyorum"]];
+  const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  const $ = id => document.getElementById(id);
+  const hot = window.claude?.hot;
+  let items = {}, seq = [], pos = 0, wanted = null, answers = {}, ready = false, db = null, timer = 0, shown = "";
+  let advance = 0, refLoaded = false;
+  const busy = {}, again = {}, packs = {};
+  const getPack = k => packs[k] ??= fetch(`packs/pack_${String(k).padStart(2, "0")}.json`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .catch(e => { delete packs[k]; throw e; });
+
+  $("opts").innerHTML = OPTS.map(([v, l], i) =>
+    `<button type="button" data-v="${v}" aria-pressed="false"><kbd>${i + 1}</kbd>${l}</button>`).join("");
+
+  const complete = a => !!a && OPTS.some(([v]) => v === a.s5);
+  const day = s => { const [y, m, d] = s.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
+  const firstOpen = () => Math.max(0, seq.findIndex(s => !complete(answers[s.key])));
+  const setStatus = (msg, err) => { $("status").textContent = msg; $("status").classList.toggle("err", !!err); };
+  const rememberPos = () => { try { localStorage.setItem("lc-pos", String(pos)); } catch (e) {} };
+
+  async function showImages(it) {
+    shown = it.item;
+    for (const id of ["pre", "post", "sar"]) $(id).removeAttribute("src");
+    $("imgnote").textContent = "Görüntüler yükleniyor…";
+    try {
+      const p = (await getPack(it.pack))[it.item];
+      if (shown !== it.item) return;
+      $("pre").src = p.pre;
+      $("post").src = p.post;
+      $("sar").src = p.sars;
+      $("imgnote").textContent = "";
+    } catch (e) {
+      if (shown === it.item) { shown = ""; $("imgnote").textContent = "Görüntüler yüklenemedi; bir sonraki binaya geçip geri dön ya da sayfayı yenile."; }
+    }
+  }
+
+  function render() {
+    if (!seq.length) return;
+    const s = seq[pos], it = items[s.item], a = answers[s.key] || {};
+    if (shown !== it.item) showImages(it);
+    const pts = it.footprint.map(p => p.join(",")).join(" ");
+    for (const svg of document.querySelectorAll(".figs svg")) {
+      svg.setAttribute("viewBox", `0 0 ${it.side} ${it.side}`);
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.firstElementChild.setAttribute("points", pts);
+    }
+    $("meta").textContent = `${CITY[it.city] || it.city} · ${it.area_m2} m² · kesit ${it.metres} m × ${it.metres} m · `
+      + `olay sonrası optik ${day(it.post.date)}, eğik açı ${Math.round(it.post.off_nadir)}°`
+      + (it.post.off_nadir > 30 ? " (çatılar ayak izinden kayık görünebilir)" : "");
+    if (it.edge) {
+      const n = document.createElement("span");
+      n.className = "edge";
+      n.textContent = " · bina karonun kenarında, bir kısmı görüntünün dışında";
+      $("meta").append(n);
+    }
+    for (const btn of $("opts").children) {
+      btn.setAttribute("aria-pressed", String(a.s5 === btn.dataset.v));
+      btn.disabled = !ready;
+    }
+    $("where").textContent = `Gösterim ${pos + 1} / ${seq.length}`;
+    $("prev").disabled = pos === 0;
+    $("next").disabled = pos === seq.length - 1;
+    const n = seq.filter(x => complete(answers[x.key])).length;
+    $("bar").style.width = `${(100 * n / seq.length).toFixed(1)}%`;
+    $("count").textContent = `${n} / ${seq.length} gösterim işaretlendi`;
+    $("done").style.display = n === seq.length ? "block" : "none";
+    const nx = seq[pos + 1];
+    if (nx) getPack(items[nx.item].pack).catch(() => {});
+  }
+
+  async function save(key) {
+    if (!db || !ready) return;
+    if (busy[key]) { again[key] = true; return; }
+    busy[key] = true;
+    setStatus("Kaydediliyor…");
+    try {
+      do {
+        again[key] = false;
+        await db.doc(`check/${key}`).set(JSON.parse(JSON.stringify(answers[key])));
+      } while (again[key]);
+      setStatus("Kaydedildi");
+    } catch (e) {
+      setStatus(`Kaydedilemedi (${e?.code || "hata"}). Cevabı yeniden işaretlemeyi dene.`, true);
+    } finally {
+      busy[key] = false;
+    }
+  }
+
+  function go(i) {
+    clearTimeout(advance);
+    pos = Math.min(Math.max(i, 0), seq.length - 1);
+    rememberPos();
+    render();
+    window.scrollTo({top: 0});
+  }
+
+  function answer(v) {
+    if (!ready || !seq.length) return;
+    const s = seq[pos], cur = (answers[s.key] || {}).s5, value = cur === v ? null : v;
+    answers[s.key] = {item: s.item, shown: pos + 1, s5: value, updated: Date.now()};
+    save(s.key);
+    render();
+    clearTimeout(advance);
+    if (value && pos < seq.length - 1) { const at = pos; advance = setTimeout(() => { if (pos === at) go(pos + 1); }, 350); }
+  }
+
+  $("opts").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) answer(b.dataset.v); });
+  $("prev").addEventListener("click", () => go(pos - 1));
+  $("next").addEventListener("click", () => go(pos + 1));
+  $("open").addEventListener("click", () => go(firstOpen()));
+  $("showfp").addEventListener("change", e => document.body.classList.toggle("nofp", !e.target.checked));
+  $("showsar").addEventListener("change", e => document.body.classList.toggle("sar", e.target.checked));
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("input") || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "ArrowRight") go(pos + 1);
+    else if (e.key === "ArrowLeft") go(pos - 1);
+    else if (e.key === "f" || e.key === "F") $("showfp").click();
+    else if (["1", "2", "3", "4"].includes(e.key)) answer(OPTS[Number(e.key) - 1][0]);
+  });
+
+  function figure(src, entry, caption) {
+    const NS = "http://www.w3.org/2000/svg";
+    const fig = document.createElement("figure"), box = document.createElement("div");
+    const img = document.createElement("img"), svg = document.createElementNS(NS, "svg");
+    const poly = document.createElementNS(NS, "polygon"), cap = document.createElement("figcaption");
+    box.className = "frame";
+    if (src) img.src = src;
+    img.alt = caption;
+    svg.setAttribute("viewBox", `0 0 ${entry.side} ${entry.side}`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    poly.setAttribute("points", entry.footprint.map(q => q.join(",")).join(" "));
+    svg.append(poly);
+    box.append(img, svg);
+    cap.textContent = caption;
+    fig.append(box, cap);
+    return fig;
+  }
+
+  $("refcard").addEventListener("toggle", async () => {
+    if (!$("refcard").open || refLoaded) return;
+    refLoaded = true;
+    try {
+      const d = await (await fetch("reference.json")).json();
+      $("pairs").textContent = "";
+      for (const pair of d.pairs) {
+        const wrap = document.createElement("div"), h = document.createElement("h3");
+        h.textContent = CITY[pair.city] || pair.city;
+        wrap.append(h);
+        for (const [key, name] of [["hasarsız", "Hasarsız"], ["yıkılmış", "Yıkılmış"]]) {
+          const e = pair[key], row = document.createElement("div");
+          row.className = "row";
+          row.append(figure(e.pre, e, `${name} · olay öncesi optik · ${e.area_m2} m²`),
+                     figure(e.post, e, `${name} · olay sonrası optik`));
+          wrap.append(row);
+        }
+        $("pairs").append(wrap);
+      }
+    } catch (e) {
+      refLoaded = false;
+      $("pairs").textContent = "Örnekler yüklenemedi; kartı kapatıp yeniden aç.";
+    }
+  });
+  hot?.snapshot?.(() => ({pos}));
+
+  async function connect() {
+    db = await window.claude?.use?.("db");
+    if (!db) {
+      setStatus("Kayıt bağlantısı yok: cevaplar kaydedilemez. Sayfayı claude.ai'de oturum açıkken aç.", true);
+      return;
+    }
+    timer = setTimeout(() => { if (!ready) setStatus("Kayıtlar henüz okunamadı; bağlantı bekleniyor. Bu sırada işaretleme kapalı.", true); }, 10000);
+    db.collection("check").onSnapshot(snap => {
+      for (const ch of snap.docChanges()) {
+        const k = ch.doc.id;
+        if (busy[k]) continue;
+        if (ch.type === "removed") delete answers[k];
+        else answers[k] = {...ch.doc.data()};
+      }
+      if (!snap.metadata.fromCache && !ready) {
+        ready = true;
+        clearTimeout(timer);
+        if (wanted === null) pos = firstOpen();
+        setStatus("");
+      }
+      render();
+    }, e => {
+      clearTimeout(timer);
+      setStatus(`Kayıtlar okunamadı (${e?.code || "hata"}).`, true);
+    });
+  }
+
+  async function start(data) {
+    let saved = null;
+    try { saved = localStorage.getItem("lc-pos"); } catch (e) {}
+    wanted = Number.isInteger(data?.pos) ? data.pos : saved !== null && saved !== "" ? Number(saved) : null;
+    try {
+      const d = await (await fetch("items.json")).json();
+      for (const it of d.items) items[it.item] = it;
+      const seen = new Set();
+      seq = d.order.map(item => { const key = seen.has(item) ? `${item}r` : item; seen.add(item); return {item, key}; });
+    } catch (e) {
+      $("count").textContent = "Bina listesi yüklenemedi.";
+      return;
+    }
+    pos = wanted !== null && wanted >= 0 && wanted < seq.length ? wanted : 0;
+    render();
+    connect();
+  }
+
+  hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>

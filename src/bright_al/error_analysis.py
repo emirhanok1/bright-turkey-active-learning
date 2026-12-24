@@ -118,3 +118,101 @@ def reference_pairs(frame: pd.DataFrame, rng: np.random.Generator, min_area: flo
     out = frame.loc[[i for i, _ in picked]].copy()
     out["pair"] = [p for _, p in picked]
     return out
+
+
+def check_items(sample: pd.DataFrame, k: int = 20) -> list[str]:
+    """Short label check (change 4): the first k KY, BY and YA by item id and the DY partners of those YA."""
+    s = sample.sort_values("item")
+    first = {g: s.item[s.group == g].head(k).tolist() for g in ("KY", "BY", "YA")}
+    if any(len(v) < k for v in first.values()):
+        raise ValueError(f"fewer than {k} items in a group")
+    partners = s.item[(s.group == "DY") & s.partner.isin(first["YA"])].tolist()
+    if len(partners) != k:
+        raise ValueError("every chosen YA needs exactly one DY partner")
+    return sorted(first["KY"] + first["BY"] + first["YA"] + partners)
+
+
+def nodata_mask(sar: np.ndarray, min_region: int = 10_000) -> np.ndarray:
+    """Zero-valued 4-connected regions of at least min_region pixels (outside the SAR swath)."""
+    from scipy import ndimage
+    lab, n = ndimage.label(sar == 0)
+    if n == 0:
+        return np.zeros(sar.shape, dtype=bool)
+    big = np.bincount(lab.ravel()) >= min_region
+    big[0] = False
+    return big[lab]
+
+
+def percentile_ranks(sar: np.ndarray, valid: np.ndarray) -> np.ndarray:
+    """Mid-rank percentile (0-100) of each valid 8-bit pixel among the tile's valid pixels; NaN elsewhere."""
+    counts = np.bincount(sar[valid].ravel(), minlength=256).astype(np.float64)
+    mid = (np.cumsum(counts) - counts / 2) / counts.sum() * 100
+    out = np.full(sar.shape, np.nan)
+    out[valid] = mid[sar[valid]]
+    return out
+
+
+def building_signals(ids: np.ndarray, k: int, ranks: np.ndarray, attach_px: int, ring_px: int,
+                     min_valid: float = 0.5) -> dict:
+    """Attachment and SAR measures (A1, A3-A6) of the building whose pixels are ids == k (k >= 1, 0 = none).
+
+    attached: another building's pixel within attach_px of the footprint. The ring is every non-footprint pixel
+    within ring_px. SAR measures are NaN when under min_valid of the footprint or ring pixels have a rank."""
+    from scipy import ndimage
+    ys, xs = np.nonzero(ids == k)
+    if ys.size == 0:
+        raise ValueError(f"building {k} has no pixels")
+    pad = max(attach_px, ring_px) + 1
+    y0, x0 = max(ys.min() - pad, 0), max(xs.min() - pad, 0)
+    y1, x1 = min(ys.max() + pad + 1, ids.shape[0]), min(xs.max() + pad + 1, ids.shape[1])
+    win, r = ids[y0:y1, x0:x1], ranks[y0:y1, x0:x1]
+    own = win == k
+    dist = ndimage.distance_transform_edt(~own)
+    attached = bool(((win != 0) & ~own & (dist <= attach_px)).any())
+    fp, ring = r[own], r[~own & (dist <= ring_px)]
+    nan = float("nan")
+    out = {"attached": attached, "sar_median": nan, "fp_bright": nan, "ring_bright": nan, "ring_dark": nan}
+    if np.isnan(fp).mean() > 1 - min_valid or np.isnan(ring).mean() > 1 - min_valid:
+        return out
+    fp, ring = fp[~np.isnan(fp)], ring[~np.isnan(ring)]
+    out.update(sar_median=float(np.median(fp)), fp_bright=float((fp > 90).mean()),
+               ring_bright=float((ring > 90).mean()), ring_dark=float((ring < 10).mean()))
+    return out
+
+
+def _unit_sums(v, sel, ui, si, shape):
+    s, c = np.zeros(shape), np.zeros(shape)
+    np.add.at(s, (ui[sel], si[sel]), v[sel])
+    np.add.at(c, (ui[sel], si[sel]), 1)
+    return s, c
+
+
+def compare(values, group, unit, a: str, b: str, strata=None, n_resamples: int | None = None,
+            seed: int | None = None) -> dict:
+    """Mean of group a minus the mean of group b standardised to a's strata shares (no strata: the plain
+    difference), with the 95 % percentile interval of a bootstrap that resamples units (blocks). NaN values
+    are left out; resamples in which a stratum of a has no b are NaN and counted in nan_share."""
+    from bright_al.stats import BOOTSTRAP_SEED, N_RESAMPLES, bootstrap_weights
+    v, g = np.asarray(values, dtype=np.float64), np.asarray(group)
+    ok = ~np.isnan(v)
+    _, ui = np.unique(np.asarray(unit), return_inverse=True)
+    _, si = np.unique(np.zeros(len(v)) if strata is None else np.asarray(strata), return_inverse=True)
+    shape = (ui.max() + 1, si.max() + 1)
+    sa, ca = _unit_sums(v, ok & (g == a), ui, si, shape)
+    sb, cb = _unit_sums(v, ok & (g == b), ui, si, shape)
+
+    def est(m):
+        with np.errstate(invalid="ignore", divide="ignore"):
+            na, nb = m @ ca, m @ cb
+            mean_a = (m @ sa).sum(axis=1) / na.sum(axis=1)
+            share = na / na.sum(axis=1, keepdims=True)
+            mean_b = np.where(share > 0, share * ((m @ sb) / nb), 0).sum(axis=1)
+        return mean_a, mean_b
+
+    mean_a, mean_b = est(np.ones((1, shape[0])))
+    ba, bb = est(bootstrap_weights(shape[0], n_resamples or N_RESAMPLES, BOOTSTRAP_SEED if seed is None else seed))
+    boot = ba - bb
+    lo, hi = np.nanpercentile(boot, [2.5, 97.5])
+    return {"a": a, "b": b, "n_a": int(ca.sum()), "n_b": int(cb.sum()), "mean_a": float(mean_a[0]),
+            "mean_b": float(mean_b[0]), "diff": float(mean_a[0] - mean_b[0]), "lo": float(lo), "hi": float(hi),
+            "nan_share": float(np.isnan(boot).mean())}
