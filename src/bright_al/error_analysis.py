@@ -220,3 +220,60 @@ def compare(values, group, unit, a: str, b: str, strata=None, n_resamples: int |
     return {"a": a, "b": b, "n_a": int(ca.sum()), "n_b": int(cb.sum()), "mean_a": float(mean_a[0]),
             "mean_b": float(mean_b[0]), "diff": float(mean_a[0] - mean_b[0]), "lo": float(lo), "hi": float(hi),
             "nan_share": float(np.isnan(boot).mean())}
+
+
+ANSWERS = ("intact", "damaged", "destroyed", "cant")
+
+
+def _shares(s5: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per row of (R, n) answers: 'destroyed' share among decided answers and 'cant' share among answered."""
+    answered = s5 != ""
+    decided = answered & (s5 != "cant")
+    with np.errstate(invalid="ignore", divide="ignore"):
+        destroyed = (s5 == "destroyed").sum(axis=-1) / decided.sum(axis=-1)
+        cant = (s5 == "cant").sum(axis=-1) / answered.sum(axis=-1)
+    return destroyed, cant
+
+
+def label_check(frame: pd.DataFrame, n_resamples: int = 10_000, seed: int = 0) -> dict:
+    """Short label check (change 4). frame: one row per building with item, group, label, partner (the YA item
+    of a DY) and s5 ('' when unanswered). 'destroyed' and 'cant' shares per group; KY - BY resampling each
+    group on its own, YA - DY resampling YA-DY pairs; 95 % percentile intervals."""
+    s5 = frame.s5.fillna("").to_numpy(dtype=object)
+    if not np.isin(s5, ("",) + ANSWERS).all():
+        raise ValueError("unknown answer")
+    g = frame.group.to_numpy()
+    rng = np.random.default_rng(seed)
+    out = {"groups": {}, "comparisons": []}
+    for name in ("KY", "BY", "YA", "DY"):
+        v = s5[g == name]
+        d, c = _shares(v[None, :])
+        out["groups"][name] = {"n": int(v.size), "answered": int((v != "").sum()),
+                               **{a: int((v == a).sum()) for a in ANSWERS},
+                               "destroyed_share": float(d[0]), "cant_share": float(c[0])}
+
+    def interval(boot_a, boot_b):
+        diff = boot_a - boot_b
+        lo, hi = np.nanpercentile(diff, [2.5, 97.5])
+        return float(lo), float(hi), float(np.isnan(diff).mean())
+
+    ky, by = s5[g == "KY"], s5[g == "BY"]
+    bk = _shares(ky[rng.integers(0, ky.size, (n_resamples, ky.size))])
+    bb = _shares(by[rng.integers(0, by.size, (n_resamples, by.size))])
+    ya = frame[frame.group == "YA"].set_index("item")
+    dy = frame[frame.group == "DY"].set_index("partner")
+    if set(dy.index) != set(ya.index):
+        raise ValueError("every YA needs its DY partner")
+    pa = ya.s5.fillna("").to_numpy(dtype=object)
+    pd_ = dy.loc[ya.index].s5.fillna("").to_numpy(dtype=object)
+    idx = rng.integers(0, pa.size, (n_resamples, pa.size))
+    bya, bdy = _shares(pa[idx]), _shares(pd_[idx])
+    for (a, b), (ba, bb_) in ((("KY", "BY"), (bk, bb)), (("YA", "DY"), (bya, bdy))):
+        for k, measure in enumerate(("destroyed_share", "cant_share")):
+            lo, hi, nan = interval(ba[k], bb_[k])
+            out["comparisons"].append({"a": a, "b": b, "measure": measure,
+                                       "diff": out["groups"][a][measure] - out["groups"][b][measure],
+                                       "lo": lo, "hi": hi, "nan_share": nan})
+    table = pd.crosstab(frame.label, frame.s5.replace("", "unanswered"))
+    out["answer_by_label"] = {int(k): {a: int(n) for a, n in row.items()} for k, row in table.iterrows()}
+    return out

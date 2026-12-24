@@ -3,7 +3,8 @@ import pandas as pd
 import pytest
 
 from bright_al.error_analysis import (building_signals, check_items, compare, crop_window, cut, display_order,
-                                      draw_sample, groups, nodata_mask, percentile_ranks, reference_pairs, stretch)
+                                      draw_sample, groups, label_check, nodata_mask, percentile_ranks, reference_pairs,
+                                      stretch)
 
 
 def test_groups_need_every_seed_to_agree():
@@ -178,3 +179,25 @@ def test_compare_plain_and_standardised_differences():
     # b standardised to a's shares (3/4 in stratum 0, 1/4 in stratum 1): 0.75 * 0 + 0.25 * 4 = 1
     assert np.isclose(std["mean_b"], 1.0) and np.isclose(std["diff"], 1.0)
     assert compare(values, group, unit, "a", "b", n_resamples=500) == plain
+
+
+def test_label_check_shares_and_paired_comparison():
+    rows = [("k1", "KY", 3, "", "intact"), ("k2", "KY", 3, "", "destroyed"), ("k3", "KY", 3, "", "cant"),
+            ("k4", "KY", 3, "", ""),
+            ("b1", "BY", 3, "", "destroyed"), ("b2", "BY", 3, "", "destroyed"),
+            ("y1", "YA", 1, "", "destroyed"), ("y2", "YA", 2, "", "intact"),
+            ("d1", "DY", 1, "y1", "intact"), ("d2", "DY", 2, "y2", "cant")]
+    f = pd.DataFrame(rows, columns=["item", "group", "label", "partner", "s5"])
+    out = label_check(f, n_resamples=2000)
+    ky = out["groups"]["KY"]
+    assert (ky["n"], ky["answered"], ky["destroyed_share"], ky["cant_share"]) == (4, 3, 0.5, 1 / 3)
+    assert out["groups"]["DY"]["destroyed_share"] == 0 and out["groups"]["DY"]["cant_share"] == 0.5
+    c = {(x["a"], x["measure"]): x for x in out["comparisons"]}
+    assert c[("KY", "destroyed_share")]["diff"] == -0.5 and c[("YA", "destroyed_share")]["diff"] == 0.5
+    assert c[("KY", "destroyed_share")]["lo"] <= -0.5 <= c[("KY", "destroyed_share")]["hi"]
+    assert out["answer_by_label"][3]["unanswered"] == 1 and out["answer_by_label"][1]["destroyed"] == 1
+    assert label_check(f, n_resamples=2000) == out
+    with pytest.raises(ValueError, match="partner"):
+        label_check(f[f.item != "d2"], n_resamples=10)
+    with pytest.raises(ValueError, match="unknown"):
+        label_check(f.assign(s5=f.s5.replace("cant", "maybe")), n_resamples=10)
