@@ -4,141 +4,367 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BRIGHT Türkiye 2023: bina hasarı tahmin haritası (prototip)</title>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<meta name="description" content="6 Şubat 2023 depremlerinden sonra bina hasarı tahmini: etiketlenecek binaları seçmenin üç yolu (rastgele, entropi, k-center) haritada karşılaştırılıyor. Araştırma prototipi.">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+      integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"
+        integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <style>
-:root{--ink:#14171c;--mut:#5b6270;--line:#d7dbe0;--bg:#fff;--warn:#fff4e5;--warn-line:#e0a03a}
+:root{
+  --ink:#191919;--ink-2:#5f6670;--ink-3:#8a919b;--line:rgba(11,11,11,.12);--line-2:rgba(11,11,11,.07);
+  --card:#ffffff;--wash:#f4f5f7;--accent:#191919;
+  /* damage classes: neutral intact + one-hue ordinal ramp (validated, light end 2.2:1 on the basemap) */
+  --intact:#c9ced6;--damaged:#f08a65;--destroyed:#a50f15;
+  /* error view: first three categorical slots (validated all-pairs; counts in the legend are the relief) */
+  --hit:#257de0;--miss:#f47230;--fa:#00b894;--other:#c7cdd5;--context:#e3e5e9;
+  --bar-off:#a3aab4;
+}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
-body{display:grid;grid-template-rows:auto 1fr auto;height:100vh}
-header{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
-h1{font-size:17px;margin:0;font-weight:650;flex:1 1 320px}
-label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}
-select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:36px}
-.warn{grid-column:1/-1;margin:0;padding:6px 14px;background:var(--warn);border-bottom:1px solid var(--warn-line);font-size:13.5px}
-#map{position:relative;min-height:0}
-.panel{position:absolute;top:10px;left:10px;z-index:2;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-width:300px;font-size:13.5px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.panel h2{font-size:14px;margin:0 0 6px}
-.key{display:grid;grid-template-columns:16px 1fr auto;gap:4px 8px;align-items:center}
-.sw{width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.25)}
-.num{font-variant-numeric:tabular-nums;color:var(--mut)}
-.stat{margin:8px 0 0;color:var(--mut)}
-#status{margin:6px 0 0;color:#b42318;min-height:0}
-footer{padding:6px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}
-.maplibregl-popup-content{font-size:13px;line-height:1.45;padding:10px 12px}
-.maplibregl-popup-content table{border-collapse:collapse}
-.maplibregl-popup-content td{padding:1px 8px 1px 0}
-@media(max-width:640px){.panel{max-width:calc(100% - 20px)}}
+html,body{margin:0;height:100%}
+body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);display:flex;flex-direction:column;background:#f2f3f0}
+header{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);z-index:3}
+header h1{margin:0;font-size:16px;font-weight:650;letter-spacing:-.005em}
+header .sub{color:var(--ink-2);font-size:13px}
+header .tag{margin-left:auto;font-size:12.5px;color:#7a4b00;background:#fff4e0;border:1px solid #f0d199;border-radius:999px;padding:3px 10px;white-space:nowrap}
+main{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0}
+.panel{position:absolute;top:12px;left:12px;bottom:12px;width:348px;z-index:2;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;box-shadow:0 4px 18px rgba(16,24,40,.10);display:flex;flex-direction:column;overflow:hidden}
+.panel-body{overflow:auto;padding:14px 16px 10px}
+.panel section{padding:12px 0;border-top:1px solid var(--line-2)}
+.panel section:first-child{border-top:0;padding-top:2px}
+.lbl{display:block;font-size:12px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
+select{width:100%;font:inherit;font-size:15px;font-weight:600;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:40px}
+.seg{display:flex;background:var(--wash);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px}
+.seg label{flex:1;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:block;text-align:center;padding:7px 4px;border-radius:6px;font-size:13.5px;color:var(--ink-2);cursor:pointer;user-select:none;min-height:34px}
+.seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}
+.seg input:focus-visible+span{outline:2px solid var(--hit);outline-offset:1px}
+.seg input:disabled+span{opacity:.4;cursor:not-allowed}
+.hint{color:var(--ink-3);font-size:12.5px;margin:6px 0 0}
+.legend{display:grid;grid-template-columns:14px 1fr auto;gap:6px 9px;align-items:center;font-size:13.5px}
+.sw{width:14px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.sw.line{height:0;border-top:2px dashed #2b313b;box-shadow:none;border-radius:0}
+.num{font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.summary{margin:10px 0 0;font-size:13.5px;color:var(--ink)}
+.summary b{font-weight:650}
+.bars{display:grid;grid-template-columns:72px 1fr auto;gap:8px 10px;align-items:center;font-size:13px}
+.bars .name{color:var(--ink-2)}
+.bars .name.on{color:var(--ink);font-weight:650}
+.track{height:10px;background:var(--wash);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:0 4px 4px 0;background:var(--bar-off);transition:width .25s}
+.fill.on{background:var(--hit)}
+.scope{display:flex;gap:12px;margin:0 0 8px;font-size:12.5px}
+.scope button{all:unset;cursor:pointer;color:var(--ink-3);padding:2px 0;border-bottom:2px solid transparent}
+.scope button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.scope button:focus-visible{outline:2px solid var(--hit)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer;color:var(--ink);min-height:34px}
+.btn:hover{background:var(--wash)}
+.check{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:0 0 10px;cursor:pointer}
+.check input{width:16px;height:16px;margin:0}
+details{font-size:13px;color:var(--ink-2)}
+details summary{cursor:pointer;color:var(--ink);font-weight:600;font-size:13.5px;padding:2px 0}
+details p{margin:8px 0}
+.foot{padding:9px 16px;border-top:1px solid var(--line-2);font-size:11.5px;color:var(--ink-3);background:#fbfbfc}
+#status{font-size:12.5px;color:#b42318;margin:6px 0 0;min-height:0}
+#status:empty{display:none}
+.toggle{display:none}
+.maplibregl-popup-content{font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:12px 14px;border-radius:10px;box-shadow:0 6px 22px rgba(16,24,40,.16)}
+.pop h3{margin:0 0 2px;font-size:13.5px}
+.pop .meta{color:var(--ink-3);font-size:12px;margin:0 0 8px}
+.pop table{border-collapse:collapse;width:100%}
+.pop td,.pop th{padding:3px 6px 3px 0;text-align:left;font-weight:400}
+.pop th{color:var(--ink-3);font-size:11.5px}
+.pop .pbar{display:inline-block;width:56px;height:6px;background:var(--wash);border-radius:3px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.pop .pbar i{display:block;height:100%;background:var(--destroyed)}
+.pop .tagc{display:inline-flex;align-items:center;gap:5px}
+.pop .note{color:var(--ink-2);font-size:12px;margin:8px 0 0}
+@media (max-width:720px){
+  header .tag{margin-left:0}
+  .panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:58%}
+  .panel.closed .panel-body,.panel.closed .foot{display:none}
+  .toggle{display:block;width:100%;border:0;border-bottom:1px solid var(--line-2);background:var(--card);font:inherit;font-weight:600;padding:10px;cursor:pointer}
+}
+@media (forced-colors:active){.sw,.fill{forced-color-adjust:none}}
 </style>
 </head>
 <body>
 <header>
-  <h1>BRIGHT Türkiye 2023 depremi: bina hasarı tahmin haritası (prototip)</h1>
-  <label>Yerleşim <select id="city"></select></label>
-  <label>Katman <select id="layer">
-    <option value="random" selected>Rastgele seçim, %5 etiket</option>
-    <option value="entropy">Entropi, %5 etiket</option>
-    <option value="kcenter">k-center, %5 etiket</option>
-    <option value="truth">Gerçek etiket (BRIGHT)</option>
-  </select></label>
-  <p class="warn">Bu harita araştırma amaçlı geliştirilmiş bir prototiptir. Gösterilen tahminler resmî bina hasar tespit sonuçları değildir.</p>
-</header>
-<div id="map">
-  <div class="panel" aria-live="polite">
-    <h2 id="ptitle">Yükleniyor…</h2>
-    <div class="key">
-      <span class="sw" style="background:#cfd4da"></span><span>Hasarsız</span><span class="num" id="n1"></span>
-      <span class="sw" style="background:#f0a030"></span><span>Hasarlı</span><span class="num" id="n2"></span>
-      <span class="sw" style="background:#8b0a1e"></span><span>Yıkılmış</span><span class="num" id="n3"></span>
-    </div>
-    <p class="stat" id="stat"></p>
-    <p id="status"></p>
+  <div>
+    <h1>Deprem sonrası bina hasarı tahmini: etiketlenecek binayı nasıl seçmeli?</h1>
+    <div class="sub">BRIGHT Türkiye 2023 · olay öncesi optik + olay sonrası SAR · aktif öğrenme karşılaştırması</div>
   </div>
-</div>
-<footer>
-  Yalnız test bölgesindeki binalar gösterilir. Ayak izleri ve gerçek etiketler: BRIGHT (Chen vd., 2025; Zenodo 20072020), CC BY-NC 4.0, ticari olmayan kullanım.
-  Tahminler: BRIGHT'ın olaylar arası DamageFormer modelinin, etiketlenen binaların %5'iyle ince ayarlı hali (her strateji için tohum 0; modeller test sonucuna bakılmadan önceden sabitlendi). Binaya tıklayınca üç modelin tahmini ve "yıkılmış" olasılığı görünür.
-</footer>
+  <span class="tag">Araştırma prototipi · resmî hasar tespiti değildir</span>
+</header>
+<main>
+  <div id="map" role="region" aria-label="Bina hasarı haritası"></div>
+  <aside class="panel" id="panel" aria-label="Harita ayarları ve özet">
+    <button class="toggle" id="toggle" aria-expanded="true">Paneli gizle</button>
+    <div class="panel-body">
+      <section>
+        <label class="lbl" for="city">Yerleşim</label>
+        <select id="city"></select>
+        <p id="status" role="status"></p>
+      </section>
+      <section>
+        <span class="lbl" id="view-l">Görünüm</span>
+        <div class="seg" role="radiogroup" aria-labelledby="view-l">
+          <label><input type="radio" name="view" value="errors" checked><span>Hatalar</span></label>
+          <label><input type="radio" name="view" value="pred"><span>Tahmin</span></label>
+          <label><input type="radio" name="view" value="truth"><span>Gerçek etiket</span></label>
+        </div>
+        <span class="lbl" id="arm-l" style="margin-top:12px">Etiketlenecek binaları seçme yolu</span>
+        <div class="seg" role="radiogroup" aria-labelledby="arm-l">
+          <label><input type="radio" name="arm" value="random"><span>Rastgele</span></label>
+          <label><input type="radio" name="arm" value="entropy"><span>Entropi</span></label>
+          <label><input type="radio" name="arm" value="kcenter" checked><span>k-center</span></label>
+        </div>
+        <p class="hint" id="arm-hint"></p>
+      </section>
+      <section>
+        <span class="lbl" id="legend-l">Lejant</span>
+        <div class="legend" id="legend" aria-labelledby="legend-l"></div>
+        <p class="summary" id="summary"></p>
+      </section>
+      <section>
+        <span class="lbl">Bulunan yıkılmış bina</span>
+        <div class="scope" role="group" aria-label="Kapsam">
+          <button id="scope-city" aria-pressed="true">Bu yerleşim</button>
+          <button id="scope-all" aria-pressed="false">Bütün test bölgesi</button>
+        </div>
+        <div class="bars" id="bars"></div>
+      </section>
+      <section>
+        <label class="check"><input type="checkbox" id="ctx" checked> Eğitim bölgesindeki binaları göster</label>
+        <div class="row">
+          <button class="btn" id="go-focus">Yıkımın yoğun olduğu blok</button>
+          <button class="btn" id="go-all">Bütün test blokları</button>
+        </div>
+      </section>
+      <section>
+        <details>
+          <summary>Bu harita ne gösteriyor?</summary>
+          <p>6 Şubat 2023 depremlerinden etkilenen yedi yerleşimdeki binalar. Hasar etiketleri BRIGHT veri setinden; model, BRIGHT'ın hazır hasar modeli (DamageFormer), olay öncesi optik ve olay sonrası radar (SAR) görüntüsüne bakıyor.</p>
+          <p>Model, eğitim bölgesindeki binaların yalnız <b>%5'inin</b> (4.233 bina) etiketiyle ince ayarlandı. Hangi binaların etiketleneceği üç yolla seçildi: <b>rastgele</b>; <b>entropi</b> (modelin en kararsız olduğu binalar); <b>k-center</b> (modelin gözünde birbirine en az benzeyen, havuzu en iyi kapsayan binalar).</p>
+          <p><b>Kesik çizgili çerçeveler test blokları.</b> Modeller bu binaların etiketini hiç görmedi; tahminler yalnız burada gösterilir. Çerçeve dışındaki binaların etiketi eğitimde kullanılabildiği için yalnız gerçek etiketleri soluk renkle görünür.</p>
+          <p>Bir binaya tıklayınca gerçek etiketi, üç modelin tahmini ve "yıkılmış" olasılığı görünür. Gösterilen modeller her yöntemin tohum 0 modelidir; test sonucuna bakılmadan önceden sabitlendi.</p>
+        </details>
+      </section>
+    </div>
+    <div class="foot">Ayak izleri ve etiketler: BRIGHT (Chen vd., 2025; Zenodo 20072020), CC BY-NC 4.0, ticari olmayan kullanım. Altlık: OpenFreeMap, OpenStreetMap katkıcıları.</div>
+  </aside>
+</main>
 <script>
 {
   const CITY = {adiyaman: "Adıyaman", antakya: "Antakya", gaziantep: "Gaziantep", islahiye: "İslahiye",
     kahramanmaras: "Kahramanmaraş", malatya: "Malatya", osmaniye: "Osmaniye"};
+  const ARM = {random: "Rastgele", entropy: "Entropi", kcenter: "k-center"};
+  const ARM_HINT = {random: "Etiketlenecek binalar rastgele seçildi (karşılaştırma tabanı).",
+    entropy: "Modelin en kararsız olduğu binalar seçildi.",
+    kcenter: "Modelin gözünde birbirine en az benzeyen binalar seçildi."};
   const CLASS = {1: "hasarsız", 2: "hasarlı", 3: "yıkılmış"};
-  const LAYER = {truth: "Gerçek etiket (BRIGHT)", random: "Rastgele seçim, %5 etiket", entropy: "Entropi, %5 etiket",
-    kcenter: "k-center, %5 etiket"};
-  const COLOR = ["match", ["get", "VAR"], 3, "#8b0a1e", 2, "#f0a030", "#cfd4da"];
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const C = Object.fromEntries(["intact", "damaged", "destroyed", "hit", "miss", "fa", "other", "context"]
+    .map(k => [k, css(`--${k}`)]));
+  const CLASS_COLOR = {1: C.intact, 2: C.damaged, 3: C.destroyed};
   const $ = id => document.getElementById(id);
-  let index = {}, city = "antakya";
+  const fmt = n => n.toLocaleString("tr-TR");
+  const pct = (a, b) => b ? `%${(100 * a / b).toLocaleString("tr-TR", {maximumFractionDigits: 1})}` : "–";
+
+  const params = new URLSearchParams(location.hash.slice(1));
+  const state = {city: params.get("city") || "kahramanmaras", view: params.get("view") || "errors",
+    arm: params.get("arm") || "kcenter", scope: "city", context: params.get("context") !== "0"};
+  let index = null, popup = null;
   const loaded = new Set();
 
-  const map = new maplibregl.Map({
-    container: "map", style: "https://tiles.openfreemap.org/styles/positron",
-    center: [36.16, 36.2], zoom: 13, attributionControl: {compact: false},
-  });
+  const map = new maplibregl.Map({container: "map", style: "https://tiles.openfreemap.org/styles/positron",
+    center: [36.93, 37.575], zoom: 14, attributionControl: {compact: true}, maxPitch: 0, dragRotate: false});
+  map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), "top-right");
   map.addControl(new maplibregl.ScaleControl({unit: "metric"}), "bottom-right");
-  map.on("error", e => { if (/style|tiles/.test(String(e?.error?.message || ""))) $("status").textContent = "Altlık harita yüklenemedi; binalar yine görünür."; });
+  map.on("error", e => {
+    const m = String(e?.error?.message || "");
+    if (/style|tiles|glyph|sprite/i.test(m)) $("status").textContent = "Altlık harita yüklenemedi; binalar yine görünür.";
+  });
 
-  const layer = () => $("layer").value;
-  const fill = v => JSON.parse(JSON.stringify(COLOR).replace("VAR", v));
+  // paint expressions
+  const byClass = key => ["match", ["get", key], 3, C.destroyed, 2, C.damaged, C.intact];
+  const byOutcome = arm => ["case",
+    ["all", ["==", ["get", "truth"], 3], ["==", ["get", arm], 3]], C.hit,
+    ["==", ["get", "truth"], 3], C.miss,
+    ["==", ["get", arm], 3], C.fa, C.other];
+  const testColor = () => state.view === "truth" ? byClass("truth")
+    : state.view === "pred" ? byClass(state.arm) : byOutcome(state.arm);
+  const ctxColor = () => state.view === "truth" ? byClass("t") : C.context;
 
-  function panel() {
-    const v = layer(), c = index[city];
-    if (!c) return;
-    $("ptitle").textContent = `${CITY[city]} · ${LAYER[v]}`;
-    for (const k of [1, 2, 3]) $(`n${k}`).textContent = c.counts[v][k].toLocaleString("tr-TR");
-    const t = c.counts.truth[3];
-    $("stat").textContent = v === "truth" ? `${c.buildings.toLocaleString("tr-TR")} bina, ${t} yıkılmış.`
-      : `Yıkılmış denen ${c.counts[v][3]}; bunların ${c.hits[v]} tanesi gerçekten yıkılmış (gerçek: ${t}).`;
+  function syncHash() {
+    const p = new URLSearchParams({city: state.city, view: state.view, arm: state.arm});
+    if (!state.context) p.set("context", "0");
+    history.replaceState(null, "", "#" + p);
   }
 
-  function paint() {
-    for (const id of loaded) map.setPaintProperty(`${id}-fill`, "fill-color", fill(layer()));
-    panel();
+  function legend() {
+    const c = index.cities[state.city], o = c.outcomes[state.arm];
+    let rows;
+    if (state.view === "errors") {
+      rows = [[C.hit, "Bulunan yıkılmış", o.hit], [C.miss, "Kaçırılan yıkılmış", o.miss],
+        [C.fa, "Yanlış alarm (yıkılmış dendi, değil)", o.false_alarm],
+        [C.other, "Diğer test binaları", c.buildings - o.hit - o.miss - o.false_alarm]];
+    } else {
+      const k = state.view === "truth" ? "truth" : state.arm;
+      rows = [3, 2, 1].map(v => [CLASS_COLOR[v], v === 3 ? "Yıkılmış" : v === 2 ? "Hasarlı" : "Hasarsız", c.counts[k][v]]);
+    }
+    const html = rows.map(([col, name, n]) =>
+      `<span class="sw" style="background:${col}"></span><span>${name}</span><span class="num">${fmt(n)}</span>`).join("")
+      + (state.view === "truth" && state.context
+        ? `<span class="sw" style="background:linear-gradient(90deg,${C.destroyed}8c 50%,${C.intact}8c 50%)"></span><span>Soluk: eğitim bölgesi (yalnız gerçek etiket)</span><span class="num">${fmt(c.context)}</span>`
+        : state.context ? `<span class="sw" style="background:${C.context}"></span><span>Eğitim bölgesi (tahmin gösterilmez)</span><span class="num">${fmt(c.context)}</span>` : "")
+      + `<span class="sw line"></span><span>Test bloğu (${c.blocks})</span><span></span>`;
+    $("legend").innerHTML = html;
+    $("legend-l").textContent = state.view === "truth" ? "Lejant · test bloklarındaki gerçek etiket"
+      : `Lejant · ${ARM[state.arm]}, test blokları`;
+    const d = c.destroyed;
+    $("summary").innerHTML = state.view === "truth"
+      ? `${CITY[state.city]} test bloklarında <b>${fmt(c.buildings)}</b> bina var, <b>${fmt(d)}</b> tanesi yıkılmış. `
+        + (state.context ? `Eğitim bölgesindeki ${fmt(c.context)} bina da gerçek etiketiyle soluk renkte görünür.` : "")
+      : `${CITY[state.city]} test bloklarındaki <b>${fmt(d)}</b> yıkılmış binanın <b>${fmt(o.hit)}</b> tanesini `
+        + `${ARM[state.arm]} buldu (${pct(o.hit, d)}). <b>${fmt(o.false_alarm)}</b> binaya yanlış "yıkılmış" dedi.`;
   }
 
-  async function show(name) {
-    city = name;
-    const c = index[name];
-    map.fitBounds([[c.bounds[0], c.bounds[1]], [c.bounds[2], c.bounds[3]]], {padding: 40, duration: 600});
-    panel();
+  function bars() {
+    const src = state.scope === "all" ? index.total : null, c = index.cities[state.city];
+    const total = src ? src.destroyed : c.destroyed;
+    const max = Math.max(1, ...Object.keys(ARM).map(a => (src ? src[a] : c.outcomes[a]).hit));
+    $("bars").innerHTML = Object.keys(ARM).map(a => {
+      const h = (src ? src[a] : c.outcomes[a]).hit, on = a === state.arm && state.view !== "truth";
+      return `<span class="name${on ? " on" : ""}">${ARM[a]}</span>
+        <div class="track" title="${ARM[a]}: ${h} / ${total}"><div class="fill${on ? " on" : ""}" style="width:${100 * h / max}%"></div></div>
+        <span class="num">${fmt(h)} / ${fmt(total)}</span>`;
+    }).join("");
+  }
+
+  function render() {
+    for (const name of loaded) {
+      map.setPaintProperty(`${name}-fill`, "fill-color", testColor());
+      map.setPaintProperty(`${name}-ctx`, "fill-color", ctxColor());
+      map.setPaintProperty(`${name}-ctx`, "fill-opacity", state.view === "truth" ? 0.55 : 0.85);
+      map.setLayoutProperty(`${name}-ctx`, "visibility", state.context ? "visible" : "none");
+    }
+    document.querySelectorAll('input[name=arm]').forEach(i => { i.disabled = state.view === "truth"; });
+    $("arm-hint").textContent = state.view === "truth" ? "Gerçek etiket görünümünde model seçimi kullanılmaz." : ARM_HINT[state.arm];
+    if (index) { legend(); bars(); }
+    syncHash();
+  }
+
+  function fit(bounds) {
+    const wide = innerWidth > 720;
+    map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]],
+      {padding: wide ? {top: 40, bottom: 40, left: 390, right: 60} : {top: 30, bottom: innerHeight * 0.45, left: 20, right: 20},
+       duration: 700, maxZoom: 17});
+  }
+
+  function addCity(name) {
     if (loaded.has(name)) return;
     loaded.add(name);
-    try {
-      map.addSource(name, {type: "geojson", data: `data/${name}.geojson`});
-      map.addLayer({id: `${name}-fill`, type: "fill", source: name,
-        paint: {"fill-color": fill(layer()), "fill-opacity": 0.85}});
-      map.addLayer({id: `${name}-line`, type: "line", source: name, minzoom: 15,
-        paint: {"line-color": "#3c4350", "line-width": 0.4, "line-opacity": 0.6}});
-      map.on("click", `${name}-fill`, e => {
-        const p = e.features[0].properties;
-        const row = (k, label) => `<tr><td>${label}</td><td><b>${CLASS[p[k]]}</b></td><td>${(p[k + "_p"] * 100).toFixed(1)}%</td></tr>`;
-        new maplibregl.Popup({maxWidth: "320px"}).setLngLat(e.lngLat).setHTML(
-          `<div>Bina ${p.id} · ${p.area} m²</div><div>Gerçek etiket: <b>${CLASS[p.truth]}</b></div>
-           <table><tr><td></td><td>Tahmin</td><td>Yıkılmış olasılığı</td></tr>
-           ${row("random", "Rastgele")}${row("entropy", "Entropi")}${row("kcenter", "k-center")}</table>`).addTo(map);
-      });
-      map.on("mouseenter", `${name}-fill`, () => { map.getCanvas().style.cursor = "pointer"; });
-      map.on("mouseleave", `${name}-fill`, () => { map.getCanvas().style.cursor = ""; });
-    } catch (e) {
-      loaded.delete(name);
-      $("status").textContent = "Bina katmanı yüklenemedi; sayfayı yenile.";
+    map.addSource(`${name}-ctx`, {type: "geojson", data: `data/${name}_context.geojson`});
+    map.addSource(name, {type: "geojson", data: `data/${name}.geojson`});
+    map.addLayer({id: `${name}-ctx`, type: "fill", source: `${name}-ctx`,
+      paint: {"fill-color": ctxColor(), "fill-opacity": 0.9}}, "blocks-line");
+    map.addLayer({id: `${name}-fill`, type: "fill", source: name,
+      paint: {"fill-color": testColor(), "fill-opacity": 0.92}}, "blocks-line");
+    map.addLayer({id: `${name}-edge`, type: "line", source: name, minzoom: 15.5,
+      paint: {"line-color": "#ffffff", "line-width": 0.6, "line-opacity": 0.9}}, "blocks-line");
+    map.addLayer({id: `${name}-hover`, type: "line", source: name, filter: ["==", ["get", "id"], ""],
+      paint: {"line-color": "#191919", "line-width": 2}}, "blocks-line");
+    for (const layer of [`${name}-fill`, `${name}-ctx`]) {
+      map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
     }
+    map.on("mousemove", `${name}-fill`, e => map.setFilter(`${name}-hover`, ["==", ["get", "id"], e.features[0].properties.id]));
+    map.on("mouseleave", `${name}-fill`, () => map.setFilter(`${name}-hover`, ["==", ["get", "id"], ""]));
+    render();
   }
 
-  $("layer").addEventListener("change", paint);
-  $("city").addEventListener("change", e => show(e.target.value));
+  const tag = v => `<span class="tagc"><span class="sw" style="background:${CLASS_COLOR[v]}"></span>${CLASS[v]}</span>`;
+
+  map.on("click", e => {
+    const layers = [...loaded].flatMap(n => [`${n}-fill`, `${n}-ctx`]).filter(id => map.getLayer(id));
+    const f = map.queryRenderedFeatures(e.point, {layers})[0];
+    if (!f) return;
+    const p = f.properties;
+    let html;
+    if (f.layer.id.endsWith("-ctx")) {
+      html = `<div class="pop"><h3>Eğitim bölgesi binası</h3><p class="meta">Gerçek etiket: ${tag(p.t)}</p>
+        <p class="note">Bu bölgenin etiketleri eğitimde kullanılabildiği için tahmin gösterilmez. Tahminler yalnız kesik çizgili test bloklarında.</p></div>`;
+    } else {
+      const rows = Object.keys(ARM).map(a => `<tr><td>${ARM[a]}</td><td>${tag(p[a])}</td>
+        <td><span class="pbar"><i style="width:${(100 * p[a + "_p"]).toFixed(0)}%"></i></span>%${(100 * p[a + "_p"]).toLocaleString("tr-TR", {maximumFractionDigits: 1})}</td></tr>`).join("");
+      html = `<div class="pop"><h3>Gerçek etiket: ${tag(p.truth)}</h3><p class="meta">Bina ${p.id} · ${fmt(p.area)} m² · test bloğu</p>
+        <table><tr><th>Seçme yolu</th><th>Tahmin</th><th>Yıkılmış olasılığı</th></tr>${rows}</table></div>`;
+    }
+    popup?.remove();
+    popup = new maplibregl.Popup({maxWidth: "340px"}).setLngLat(e.lngLat).setHTML(html).addTo(map);
+  });
+
+  function selectCity(name, focus = true) {
+    state.city = name;
+    $("city").value = name;
+    addCity(name);
+    if (focus) fit(index.cities[name].focus);
+    render();
+  }
+
+  // controls
+  document.querySelectorAll("input[name=view]").forEach(i => {
+    i.checked = i.value === state.view;
+    i.addEventListener("change", () => { state.view = i.value; render(); });
+  });
+  document.querySelectorAll("input[name=arm]").forEach(i => {
+    i.checked = i.value === state.arm;
+    i.addEventListener("change", () => { state.arm = i.value; render(); });
+  });
+  $("ctx").checked = state.context;
+  $("ctx").addEventListener("change", e => { state.context = e.target.checked; render(); });
+  $("city").addEventListener("change", e => selectCity(e.target.value));
+  $("go-focus").addEventListener("click", () => fit(index.cities[state.city].focus));
+  $("go-all").addEventListener("click", () => fit(index.cities[state.city].bounds));
+  for (const [id, scope] of [["scope-city", "city"], ["scope-all", "all"]]) {
+    $(id).addEventListener("click", () => {
+      state.scope = scope;
+      $("scope-city").setAttribute("aria-pressed", scope === "city");
+      $("scope-all").setAttribute("aria-pressed", scope === "all");
+      bars();
+    });
+  }
+  $("toggle").addEventListener("click", () => {
+    const closed = $("panel").classList.toggle("closed");
+    $("toggle").textContent = closed ? "Paneli göster" : "Paneli gizle";
+    $("toggle").setAttribute("aria-expanded", !closed);
+  });
 
   map.on("load", async () => {
     try {
       index = await (await fetch("data/index.json")).json();
     } catch (e) {
-      $("ptitle").textContent = "Veri yüklenemedi";
+      $("status").textContent = "Veri yüklenemedi; sayfayı yenile.";
       return;
     }
-    const names = Object.keys(index).sort((a, b) => CITY[a].localeCompare(CITY[b], "tr"));
-    $("city").innerHTML = names.map(n => `<option value="${n}"${n === city ? " selected" : ""}>${CITY[n]}</option>`).join("");
-    show(city);
+    if (!index.cities[state.city]) state.city = "kahramanmaras";
+    if (!ARM[state.arm]) state.arm = "kcenter";
+    if (!["errors", "pred", "truth"].includes(state.view)) state.view = "errors";
+    document.querySelectorAll("input[name=view]").forEach(i => { i.checked = i.value === state.view; });
+    document.querySelectorAll("input[name=arm]").forEach(i => { i.checked = i.value === state.arm; });
+    const names = Object.keys(index.cities).sort((a, b) => CITY[a].localeCompare(CITY[b], "tr"));
+    $("city").innerHTML = names.map(n => `<option value="${n}">${CITY[n]} · ${fmt(index.cities[n].destroyed)} yıkılmış</option>`).join("");
+    for (const l of map.getStyle().layers)         // only BRIGHT footprints are drawn: no basemap buildings to confuse with them
+      if (l["source-layer"] === "building") map.setLayoutProperty(l.id, "visibility", "none");
+    map.addSource("blocks", {type: "geojson", data: "data/blocks.geojson"});
+    map.addLayer({id: "blocks-line", type: "line", source: "blocks",
+      paint: {"line-color": "#2b313b", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1, 16, 2],
+              "line-dasharray": [3, 2], "line-opacity": 0.85}});
+    selectCity(state.city);
   });
 }
 </script>

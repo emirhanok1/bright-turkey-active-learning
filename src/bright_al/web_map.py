@@ -22,3 +22,20 @@ def to_map(polygon, georef: dict, decimals: int = 2) -> list[list[float]]:
     if not np.array_equal(ring[0], ring[-1]):
         ring = np.vstack([ring, ring[:1]])
     return ring.tolist()
+
+
+def tile_bounds(georef: dict, width: int, height: int) -> tuple[float, float, float, float]:
+    """(x_min, y_min, x_max, y_max) of a whole tile in its map coordinates."""
+    x0, y1 = georef["origin_lon"], georef["origin_lat"]
+    return x0, y1 - height * georef["pixel_size_lat"], x0 + width * georef["pixel_size_lon"], y1
+
+
+DESTROYED = 3
+OUTCOMES = ("hit", "miss", "false_alarm")      # destroyed found / destroyed missed / "destroyed" said wrongly
+
+
+def outcomes(truth, pred) -> dict[str, int]:
+    """Counts of the map's error view for one arm: hits, misses and false alarms on the destroyed class."""
+    truth, pred = np.asarray(truth), np.asarray(pred)
+    t, p = truth == DESTROYED, pred == DESTROYED
+    return {"hit": int((t & p).sum()), "miss": int((t & ~p).sum()), "false_alarm": int((~t & p).sum())}
