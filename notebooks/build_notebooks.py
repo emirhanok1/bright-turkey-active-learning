@@ -1018,6 +1018,71 @@ for s in SEEDS:                                       # the damage stratum per r
         prev = lab
 """))
 
+P4_RQ3_K4 = [
+    """# P4 · RQ3 K4: üst sınır modeli, testte optik sıfır
+
+Eğitim yok, yalnız tahmin (protokol Bölüm 8, 28 Aralık notu). P1 üst sınırının 3 tohumdaki son modeli (K1) test karolarında iki kez çalıştırılır:
+- **K1 yeniden:** optik açık. Kayıtlı 3. epoch sonucuyla karşılaştırılır; tahmini değişen bina tohum başına en fazla %0,1 olmalı (doğru model ve kod sağlaması).
+- **K4:** olay öncesi optik normalize uzayda sıfır, SAR aynı.
+
+**Kaggle'da nasıl çalıştırılır:**
+- Accelerator **GPU T4 x2**, **Internet açık**.
+- **Add Input** → Your Datasets → `bright-v24-turkey-noto` **ve** Your Work → Notebooks → **üst sınırın 3. oturumu** (`notebook3cfcdd3f12`, yalnız o).
+- **Add-ons → Secrets** → `GITHUB_TOKEN` bu notebook'a bağlı olsun.
+- **Save Version → Save & Run All (Commit)**. Tahmini süre 30 dakika (6 test geçişi × 220 karo).
+- Yanlış ya da eksik girdi eklenirse notebook ilk hücrelerde durur, kota harcamaz.
+
+**Çıktı** `/kaggle/working/p4_rq3_k4/` altında: `rq3_k4.json` (özet), her tohum ve koşul için `K1_s<t>.json`, `K4_s<t>.json` ve bina başına tahminler `*_test_buildings.csv`.""",
+    BOOTSTRAP.replace("__WORK__", "/kaggle/working/p4_rq3_k4"),
+    """import torch
+from bright_al import pilot
+from bright_al.models import build, load_checkpoint
+from bright_al.predictions import KEY, read_checked, vote_aggregator
+from bright_al.rq3 import CONDITIONS, MAX_CHANGED, changed_share, measure_condition
+from bright_al.splits import SplitManifest
+from bright_al.tiles import TileStore
+from bright_al.upper_bound import EPOCHS, FINAL_WEIGHTS, FULL, SEEDS
+
+assert torch.cuda.is_available(), "select the GPU T4 x2 accelerator"
+found = sorted(Path("/kaggle/input").rglob("upper_bound_session.json"))
+assert len(found) == 1, f"attach exactly one upper-bound output, session 3's; found {found}"
+ub = found[0].parent
+runs = {s: ub / "runs" / f"p1_upper_bound_s{s}" for s in SEEDS}
+missing = [str(p) for d in runs.values() for p in (d / FINAL_WEIGHTS, d / FULL / f"result_r{EPOCHS}.json") if not p.exists()]
+assert not missing, f"not the finished upper bound (session 3): missing {missing}"
+data = pilot.find_data_root()
+store, manifest = TileStore(data), SplitManifest.load(CODE / "ours" / "splits" / "split_manifest.csv")   # hash-checked
+agg = vote_aggregator(sorted((ub / "configs").glob("*.yaml")))
+device, workers = torch.device("cuda"), max(1, os.cpu_count() - 1)
+report = {"our_commit": our_commit, "upper_bound_commit": json.loads(found[0].read_text())["our_commit"], "seeds": {}}
+print("upper bound:", ub, "| trained at", report["upper_bound_commit"])""",
+    """for seed in SEEDS:
+    model = build("damageformer", BRIGHT_ROOT)
+    load_checkpoint(model, runs[seed] / FINAL_WEIGHTS)
+    row = {}
+    for cond, zero_pre in CONDITIONS.items():
+        t0 = time.time()
+        m = measure_condition(model, store, manifest, device, agg, zero_pre, WORK / f"{cond}_s{seed}_test_buildings.csv", workers)
+        (WORK / f"{cond}_s{seed}.json").write_text(json.dumps(m, indent=2))
+        row[cond] = {k: m[k] for k in ("recall_destroyed", "precision_destroyed", "f1_destroyed", "recall_damaged", "macro_f1")}
+        row[cond]["seconds"] = round(time.time() - t0)
+    saved = read_checked(runs[seed] / FULL / f"test_buildings_r{EPOCHS}.csv", runs[seed] / FULL / f"result_r{EPOCHS}.json", agg)
+    rerun = read_checked(WORK / f"K1_s{seed}_test_buildings.csv", WORK / f"K1_s{seed}.json", agg)
+    rerun = saved[KEY].merge(rerun, on=KEY, how="left")
+    assert not rerun.pred.isna().any(), "the K1 re-run misses saved test buildings"
+    row["K1_changed_share"] = changed_share(saved.pred.to_numpy(), rerun.pred.to_numpy())
+    row["K1_check_passed"] = row["K1_changed_share"] <= MAX_CHANGED
+    report["seeds"][seed] = row
+    (WORK / "rq3_k4.json").write_text(json.dumps(report, indent=2))
+    print(f"seed {seed}: K1 re-run changed {100 * row['K1_changed_share']:.3f} % of the buildings "
+          f"({'check passed' if row['K1_check_passed'] else 'CHECK FAILED'})")
+    for cond in CONDITIONS:
+        print(f"    {cond}: " + "  ".join(f"{k} {v:.3f}" if k != "seconds" else f"{v} s" for k, v in row[cond].items()))
+    del model
+    torch.cuda.empty_cache()
+print("ALL K1 CHECKS PASSED:", all(r["K1_check_passed"] for r in report["seeds"].values()))""",
+]
+
 NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RESUME, "p0_smoke": P0_SMOKE,
              "p0_sources_prep": P0_SOURCES_PREP,
              "p1_noto_aggregation": P1_NOTO_AGGREGATION,
@@ -1028,7 +1093,8 @@ NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RE
              **{f"p1_upper_bound_{n}": p1_upper_bound(n) for n in range(1, UPPER_BOUND_SESSIONS + 1)},
              **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)},
              **{f"p3_core_s12_{n}": p3_core((1, 2), n) for n in range(1, P3_SESSIONS + 1)},   # p3_core_s0_1: kept as run
-             "p3_matched_1": p3_matched(1), "p3_stratified_1": p3_stratified(1)}
+             "p3_matched_1": p3_matched(1), "p3_stratified_1": p3_stratified(1),
+             "p4_rq3_k4": P4_RQ3_K4}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or NOTEBOOKS:

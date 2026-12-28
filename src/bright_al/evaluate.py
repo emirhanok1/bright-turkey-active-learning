@@ -68,14 +68,20 @@ def _sync(device: torch.device) -> None:
 
 @torch.inference_mode()
 def evaluate(model: torch.nn.Module, store: TileStore, tiles: list[str], manifest: SplitManifest,
-             device: torch.device, amp: bool = False, workers: int = 2, log_every: int = 100) -> EvalResult:
-    """Full-tile inference without TTA (as in BRIGHT); pixel argmax over all 4 classes."""
+             device: torch.device, amp: bool = False, workers: int = 2, log_every: int = 100,
+             zero_pre: bool = False) -> EvalResult:
+    """Full-tile inference without TTA (as in BRIGHT); pixel argmax over all 4 classes.
+
+    zero_pre: the pre-event optical input is a zero tensor in the normalised space (RQ3 condition K4).
+    """
     model.eval().to(device)
     loader = DataLoader(TileDataset(store, tiles), batch_size=1, num_workers=workers,
                         pin_memory=device.type == "cuda")
     res = EvalResult()
     for i, (pre, post, target, (tile,)) in enumerate(loader, 1):
         pre, post = pre.to(device, non_blocking=True), post.to(device, non_blocking=True)
+        if zero_pre:
+            pre = torch.zeros_like(pre)
         _sync(device)
         t0 = time.perf_counter()
         with torch.autocast(device.type, dtype=torch.float16, enabled=amp):

@@ -87,6 +87,13 @@ def h1_recall(counts: UnitCounts, arm: str, baseline: str = "random", n_comparis
     return _compare(counts, arm, baseline, 1 - 0.05 / n_comparisons, 0.0, weights)
 
 
+def difference(counts: UnitCounts, arm: str, baseline: str, level: float = 0.95,
+               weights: np.ndarray | None = None) -> Comparison:
+    """Descriptive recall difference arm - baseline with its block-bootstrap interval; no decision rule
+    (supported only says: lower bound > 0 and positive in every seed)."""
+    return _compare(counts, arm, baseline, level, 0.0, weights)
+
+
 def precision(truth, preds, cls: int = DESTROYED) -> np.ndarray:
     """Pooled precision per seed on the whole test set, (S,): correct calls of cls / calls of cls; NaN if none."""
     truth, preds = np.asarray(truth), np.atleast_2d(preds)
