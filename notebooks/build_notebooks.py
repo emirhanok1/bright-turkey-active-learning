@@ -720,10 +720,11 @@ print("NEXT SESSION NEEDED:", f"yes, session {SESSION + 1}" if any(left.values()
     "__SESSION_LOG__", SESSION_LOG)
 
 
+P3_CORE_COMMIT = "dfb791623370e1f6efb27d654cb2ff57cf273ceb"   # seeds 1-2 ran here; seeds 3-4 (G1) run the same code
 P3_SESSIONS = 1   # estimate: one seed took 5.3 h (29 Nov), two seeds side by side about 8 h; the log says when one more is needed
 
 
-def p3_core(seeds: tuple[int, ...], n: int) -> list[str]:
+def p3_core(seeds: tuple[int, ...], n: int, ref: str = "main") -> list[str]:
     """Session n of the P3 core experiment for one or more seeds: their rounds 0 side by side, then every arm of
     every seed spread over both GPUs. p3_core_s0_1.ipynb ran at c1e3779 (seed 0 alone) and is kept as it ran."""
     tag = "s" + "".join(map(str, seeds))
@@ -751,7 +752,8 @@ Protokol Bölüm 5 ve 6. Her tohumda havuzdan rastgele 847 bina (%1) ile ortak t
 - Çıktı `/kaggle/working/p3_core_{tag}/` altında: `runs/experiments.csv`, her tohum ve tur için seçilen binalar, test tahminleri ve sonuçlar, oturum günlüğü `p3_session.json`, koşu günlükleri `logs/`.""",
         BOOTSTRAP.replace("__WORK__", f"/kaggle/working/p3_core_{tag}").replace(
             'OUR_REF = "main"  # the resolved commit is logged below',
-            SESSION_PIN.replace("__SESSION_FILE__", "p3_session.json").replace("__SESSION__", str(n))),
+            SESSION_PIN.replace("__SESSION_FILE__", "p3_session.json").replace("__SESSION__", str(n))
+            .replace('else "main"', f'else "{ref}"')),
         P3_RUN.replace("__SEEDS__", repr(tuple(seeds))),
     ]
 
@@ -1093,6 +1095,7 @@ NOTEBOOKS = {"f2_data_prep": DATA_PREP, "f2_pilot": PILOT, "f2_resume_check": RE
              **{f"p1_upper_bound_{n}": p1_upper_bound(n) for n in range(1, UPPER_BOUND_SESSIONS + 1)},
              **{f"p1_noto_grid_s{s}": p1_noto_grid(s) for s in (0, 1, 2)},
              **{f"p3_core_s12_{n}": p3_core((1, 2), n) for n in range(1, P3_SESSIONS + 1)},   # p3_core_s0_1: kept as run
+             **{f"p3_core_s34_{n}": p3_core((3, 4), n, P3_CORE_COMMIT) for n in range(1, P3_SESSIONS + 1)},
              "p3_matched_1": p3_matched(1), "p3_stratified_1": p3_stratified(1),
              "p4_rq3_k4": P4_RQ3_K4}
 
