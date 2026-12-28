@@ -31,3 +31,12 @@ def test_outcomes_count_hits_misses_and_false_alarms():
     from bright_al.web_map import outcomes
     truth, pred = [3, 3, 3, 1, 2, 1], [3, 1, 2, 3, 3, 1]
     assert outcomes(truth, pred) == {"hit": 1, "miss": 2, "false_alarm": 2}
+
+
+def test_probability_summary_bins_and_top_k():
+    from bright_al.web_map import probability_summary
+    truth = [3, 1, 3, 1, 2] + [1] * 300
+    p = [0.9, 0.6, 0.4, 0.2, 0.1] + [0.01] * 300
+    s = probability_summary(truth, p)
+    assert s["bins"] == [300, 1, 1, 1, 2]
+    assert s["top"] == {"50": 2, "100": 2, "200": 2}

@@ -39,3 +39,15 @@ def outcomes(truth, pred) -> dict[str, int]:
     truth, pred = np.asarray(truth), np.asarray(pred)
     t, p = truth == DESTROYED, pred == DESTROYED
     return {"hit": int((t & p).sum()), "miss": int((t & ~p).sum()), "false_alarm": int((~t & p).sum())}
+
+
+P_BINS = (0.05, 0.15, 0.30, 0.50)             # destroyed-probability classes of the map's probability view
+TOP_K = (50, 100, 200)
+
+
+def probability_summary(truth, p_destroyed) -> dict:
+    """Buildings per probability class, and destroyed buildings among the k most probable (ties: first listed)."""
+    truth, p = np.asarray(truth), np.asarray(p_destroyed, dtype=float)
+    order = np.argsort(-p, kind="stable")
+    return {"bins": np.bincount(np.digitize(p, P_BINS), minlength=len(P_BINS) + 1).tolist(),
+            "top": {str(k): int((truth[order[:k]] == DESTROYED).sum()) for k in TOP_K}}

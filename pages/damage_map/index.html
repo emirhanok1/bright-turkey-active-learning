@@ -18,6 +18,8 @@
   /* error view: first three categorical slots (validated all-pairs; counts in the legend are the relief) */
   --hit:#257de0;--miss:#f47230;--fa:#00b894;--other:#c7cdd5;--context:#e3e5e9;
   --bar-off:#a3aab4;
+  /* probability view: one-hue ordinal ramp (validated, light end 2.1:1 on the basemap); below 5 % stays neutral */
+  --p1:#ec9268;--p2:#d65a3a;--p3:#a8221e;--p4:#6a090c;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -38,7 +40,7 @@ select{width:100%;font:inherit;font-size:15px;font-weight:600;padding:8px 10px;b
 .seg{display:flex;background:var(--wash);border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px}
 .seg label{flex:1;position:relative}
 .seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.seg span{display:block;text-align:center;padding:7px 4px;border-radius:6px;font-size:13.5px;color:var(--ink-2);cursor:pointer;user-select:none;min-height:34px}
+.seg span{display:block;text-align:center;padding:7px 2px;border-radius:6px;font-size:13px;color:var(--ink-2);cursor:pointer;user-select:none;min-height:34px}
 .seg input:checked+span{background:var(--accent);color:#fff;font-weight:600}
 .seg input:focus-visible+span{outline:2px solid var(--hit);outline-offset:1px}
 .seg input:disabled+span{opacity:.4;cursor:not-allowed}
@@ -113,7 +115,8 @@ details p{margin:8px 0}
         <div class="seg" role="radiogroup" aria-labelledby="view-l">
           <label><input type="radio" name="view" value="errors" checked><span>Hatalar</span></label>
           <label><input type="radio" name="view" value="pred"><span>Tahmin</span></label>
-          <label><input type="radio" name="view" value="truth"><span>Gerçek etiket</span></label>
+          <label><input type="radio" name="view" value="prob"><span>Olasılık</span></label>
+          <label title="Gerçek etiket (BRIGHT)"><input type="radio" name="view" value="truth"><span>Gerçek</span></label>
         </div>
         <span class="lbl" id="arm-l" style="margin-top:12px">Etiketlenecek binaları seçme yolu</span>
         <div class="seg" role="radiogroup" aria-labelledby="arm-l">
@@ -129,7 +132,7 @@ details p{margin:8px 0}
         <p class="summary" id="summary"></p>
       </section>
       <section>
-        <span class="lbl">Bulunan yıkılmış bina</span>
+        <span class="lbl" id="bars-l">Bulunan yıkılmış bina</span>
         <div class="scope" role="group" aria-label="Kapsam">
           <button id="scope-city" aria-pressed="true">Bu yerleşim</button>
           <button id="scope-all" aria-pressed="false">Bütün test bölgesi</button>
@@ -149,6 +152,7 @@ details p{margin:8px 0}
           <p>6 Şubat 2023 depremlerinden etkilenen yedi yerleşimdeki binalar. Hasar etiketleri BRIGHT veri setinden; model, BRIGHT'ın hazır hasar modeli (DamageFormer), olay öncesi optik ve olay sonrası radar (SAR) görüntüsüne bakıyor.</p>
           <p>Model, eğitim bölgesindeki binaların yalnız <b>%5'inin</b> (4.233 bina) etiketiyle ince ayarlandı. Hangi binaların etiketleneceği üç yolla seçildi: <b>rastgele</b>; <b>entropi</b> (modelin en kararsız olduğu binalar); <b>k-center</b> (modelin gözünde birbirine en az benzeyen, havuzu en iyi kapsayan binalar).</p>
           <p><b>Kesik çizgili çerçeveler test blokları.</b> Modeller bu binaların etiketini hiç görmedi; tahminler yalnız burada gösterilir. Çerçeve dışındaki binaların etiketi eğitimde kullanılabildiği için yalnız gerçek etiketleri soluk renkle görünür.</p>
+          <p><b>Olasılık</b> görünümü, modelin her binaya verdiği "yıkılmış" olasılığını gösterir: uzman denetime en olası binalardan başlarsa kaç yıkılmış bina bulacağı panelde yazar.</p>
           <p>Bir binaya tıklayınca gerçek etiketi, üç modelin tahmini ve "yıkılmış" olasılığı görünür. Gösterilen modeller her yöntemin tohum 0 modelidir; test sonucuna bakılmadan önceden sabitlendi.</p>
         </details>
       </section>
@@ -166,7 +170,7 @@ details p{margin:8px 0}
     kcenter: "Modelin gözünde birbirine en az benzeyen binalar seçildi."};
   const CLASS = {1: "hasarsız", 2: "hasarlı", 3: "yıkılmış"};
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const C = Object.fromEntries(["intact", "damaged", "destroyed", "hit", "miss", "fa", "other", "context"]
+  const C = Object.fromEntries(["intact", "damaged", "destroyed", "hit", "miss", "fa", "other", "context", "p1", "p2", "p3", "p4"]
     .map(k => [k, css(`--${k}`)]));
   const CLASS_COLOR = {1: C.intact, 2: C.damaged, 3: C.destroyed};
   const $ = id => document.getElementById(id);
@@ -195,8 +199,10 @@ details p{margin:8px 0}
     ["all", ["==", ["get", "truth"], 3], ["==", ["get", arm], 3]], C.hit,
     ["==", ["get", "truth"], 3], C.miss,
     ["==", ["get", arm], 3], C.fa, C.other];
-  const testColor = () => state.view === "truth" ? byClass("truth")
-    : state.view === "pred" ? byClass(state.arm) : byOutcome(state.arm);
+  const byProb = arm => ["step", ["get", `${arm}_p`], C.intact, 0.05, C.p1, 0.15, C.p2, 0.3, C.p3, 0.5, C.p4];
+  const testColor = () => state.view === "truth" ? byClass("truth") : state.view === "pred" ? byClass(state.arm)
+    : state.view === "prob" ? byProb(state.arm) : byOutcome(state.arm);
+  const P_BINS = [[C.p4, "%50 ve üstü"], [C.p3, "%30–50"], [C.p2, "%15–30"], [C.p1, "%5–15"], [C.intact, "%5'ten az"]];
   const ctxColor = () => state.view === "truth" ? byClass("t") : C.context;
 
   function syncHash() {
@@ -212,6 +218,9 @@ details p{margin:8px 0}
       rows = [[C.hit, "Bulunan yıkılmış", o.hit], [C.miss, "Kaçırılan yıkılmış", o.miss],
         [C.fa, "Yanlış alarm (yıkılmış dendi, değil)", o.false_alarm],
         [C.other, "Diğer test binaları", c.buildings - o.hit - o.miss - o.false_alarm]];
+    } else if (state.view === "prob") {
+      const b = c.probability[state.arm].bins;
+      rows = P_BINS.map(([col, name], i) => [col, `Yıkılmış olasılığı ${name}`, b[4 - i]]);
     } else {
       const k = state.view === "truth" ? "truth" : state.arm;
       rows = [3, 2, 1].map(v => [CLASS_COLOR[v], v === 3 ? "Yıkılmış" : v === 2 ? "Hasarlı" : "Hasarsız", c.counts[k][v]]);
@@ -226,6 +235,13 @@ details p{margin:8px 0}
     $("legend-l").textContent = state.view === "truth" ? "Lejant · test bloklarındaki gerçek etiket"
       : `Lejant · ${ARM[state.arm]}, test blokları`;
     const d = c.destroyed;
+    if (state.view === "prob") {
+      const top = c.probability[state.arm].top["100"];
+      $("summary").innerHTML = `Uzman, ${ARM[state.arm]} modelinin en olası gördüğü <b>100</b> binayı denetleseydi <b>${fmt(top)}</b> `
+        + `yıkılmış bina bulurdu. ${CITY[state.city]} test bloklarından rastgele 100 binada beklenen: `
+        + `<b>${(100 * d / c.buildings).toLocaleString("tr-TR", {maximumFractionDigits: 1})}</b>.`;
+      return;
+    }
     $("summary").innerHTML = state.view === "truth"
       ? `${CITY[state.city]} test bloklarında <b>${fmt(c.buildings)}</b> bina var, <b>${fmt(d)}</b> tanesi yıkılmış. `
         + (state.context ? `Eğitim bölgesindeki ${fmt(c.context)} bina da gerçek etiketiyle soluk renkte görünür.` : "")
@@ -234,11 +250,13 @@ details p{margin:8px 0}
   }
 
   function bars() {
-    const src = state.scope === "all" ? index.total : null, c = index.cities[state.city];
-    const total = src ? src.destroyed : c.destroyed;
-    const max = Math.max(1, ...Object.keys(ARM).map(a => (src ? src[a] : c.outcomes[a]).hit));
+    const src = state.scope === "all" ? index.total : null, c = index.cities[state.city], prob = state.view === "prob";
+    const value = a => prob ? (src ? src[a].probability : c.probability[a]).top["100"] : (src ? src[a] : c.outcomes[a]).hit;
+    const total = prob ? 100 : src ? src.destroyed : c.destroyed;
+    $("bars-l").textContent = prob ? "En olası 100 binada yıkılmış" : "Bulunan yıkılmış bina";
+    const max = Math.max(1, ...Object.keys(ARM).map(value));
     $("bars").innerHTML = Object.keys(ARM).map(a => {
-      const h = (src ? src[a] : c.outcomes[a]).hit, on = a === state.arm && state.view !== "truth";
+      const h = value(a), on = a === state.arm && state.view !== "truth";
       return `<span class="name${on ? " on" : ""}">${ARM[a]}</span>
         <div class="track" title="${ARM[a]}: ${h} / ${total}"><div class="fill${on ? " on" : ""}" style="width:${100 * h / max}%"></div></div>
         <span class="num">${fmt(h)} / ${fmt(total)}</span>`;
@@ -353,7 +371,7 @@ details p{margin:8px 0}
     }
     if (!index.cities[state.city]) state.city = "kahramanmaras";
     if (!ARM[state.arm]) state.arm = "kcenter";
-    if (!["errors", "pred", "truth"].includes(state.view)) state.view = "errors";
+    if (!["errors", "pred", "prob", "truth"].includes(state.view)) state.view = "errors";
     document.querySelectorAll("input[name=view]").forEach(i => { i.checked = i.value === state.view; });
     document.querySelectorAll("input[name=arm]").forEach(i => { i.checked = i.value === state.arm; });
     const names = Object.keys(index.cities).sort((a, b) => CITY[a].localeCompare(CITY[b], "tr"));

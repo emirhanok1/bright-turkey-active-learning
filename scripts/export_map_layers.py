@@ -127,7 +127,7 @@ def project(_a) -> None:
     from rasterio.warp import transform
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-    from bright_al.web_map import OUTCOMES, outcomes
+    from bright_al.web_map import OUTCOMES, outcomes, probability_summary
 
     data = json.loads((OUT / "buildings_utm.json").read_text(encoding="utf-8"))
     for block in data["blocks"].values():                       # tile bounds -> closed ring of the block outline
@@ -145,6 +145,7 @@ def project(_a) -> None:
     out = OUT / "site" / "data"
     out.mkdir(parents=True, exist_ok=True)
     index, total = {}, {"buildings": 0, "destroyed": 0, **{arm: dict.fromkeys(OUTCOMES, 0) for arm in ARMS}}
+    every = []                                                  # all test buildings, for the totals of the top-k
     for city, feats in data["cities"].items():
         _write(out / f"{city}.geojson", feats)
         _write(out / f"{city}_context.geojson", data["context"].get(city, []))
@@ -156,12 +157,17 @@ def project(_a) -> None:
                        "context": len(data["context"].get(city, [])),
                        "counts": {layer: {str(c): sum(f["props"][layer] == c for f in feats) for c in (1, 2, 3)}
                                   for layer in LAYERS},
-                       "outcomes": {arm: outcomes(truth, [f["props"][arm] for f in feats]) for arm in ARMS}}
+                       "outcomes": {arm: outcomes(truth, [f["props"][arm] for f in feats]) for arm in ARMS},
+                       "probability": {arm: probability_summary(truth, [f["props"][f"{arm}_p"] for f in feats])
+                                       for arm in ARMS}}
+        every += [f["props"] for f in feats]
         total["buildings"] += len(feats)
         total["destroyed"] += index[city]["destroyed"]
         for arm in ARMS:
             for k in OUTCOMES:
                 total[arm][k] += index[city]["outcomes"][arm][k]
+    for arm in ARMS:
+        total[arm]["probability"] = probability_summary([q["truth"] for q in every], [q[f"{arm}_p"] for q in every])
     _write(out / "blocks.geojson", [{"ring": b["ring"], "props": {"block": k, "city": b["city"],
                                                                   "destroyed": b["destroyed"]}}
                                     for k, b in sorted(data["blocks"].items())])
