@@ -280,6 +280,13 @@ GPU saatleri `scripts/estimate_gpu_hours.py` ile hesaplandı (Bölüm 9).
     - (a) Farkın %95 blok bootstrap güven aralığının alt sınırı −3 puanın üstünde.
     - (b) Fark bütün tohumlarda −3 puanın üstünde.
   - Gerekçe: Testteki 450 yıkılmışta, %50 civarı recall için tek kolun binom yarı genişliği yaklaşık ±4,6 puan. 3 puan, bu ölçüm hassasiyetinin altındaki farkları "yakın" sayar.
+- **K4'ün öne alınan ölçümü (28 Aralık 2026; kod yazılmadan ve sonuç görülmeden yazıldı):**
+  - **Neden önce K4:** Yeniden eğitim gerektirmiyor, yalnız tahmin. K2 ve K3'ün eğitimi Ocak'ta.
+  - **Model:** K1, yani P1 üst sınırının 3 tohumdaki son modelleri (`model_final.pth`, 3. epoch).
+  - **Girdi:** Test karolarının hepsi. Olay öncesi optik, normalize edilmiş uzayda sıfır tensör; SAR değişmez. Tahmin fp32, TTA yok; bina tahmini K1'deki ağırlıklı oyla.
+  - **Sağlama:** Aynı notebook K1'i optik açıkken yeniden ölçer. Tahmini değişen test binası tohum başına en fazla %0,1 (26 bina) olmalı; daha fazlaysa yanlış model ya da kod sürümü kullanılmış sayılır ve K4 raporlanmaz.
+  - **Raporlanan:** Tohum başına ve 3 tohum ortalaması: yıkılmış recall, kesinlik, F1, AUC, AP; hasarlı recall, makro F1, "yıkılmış" denen bina sayısı, karışıklık matrisi. K4 − K1 farkı için %95 blok bootstrap güven aralığı (yıkılmış recall'da yıkılmış içeren 23 blok, F1'de 34 blok; H1 ile aynı birimler ve çekimler).
+  - **Karar kuralı yok:** H3, K3 − K2 üzerine kurulu. K4 açıklayıcıdır: eğitilmiş modelin optiğe ne kadar dayandığını ölçer. Model optiksiz girdiyi eğitimde hiç görmediği için K4, "optik yokken ulaşılabilecek başarı" diye yorumlanmaz; o soruyu K2 ve K3 cevaplar.
 
 ## 9. Tam koşu matrisi ve GPU saati
 **Kullanılan oranlar (P0 deneme koşusu, 3 Kasım; `scripts/estimate_gpu_hours.py`):**
