@@ -29,7 +29,7 @@ def prepare(a) -> None:
     from bright_al.footprints import area_centroid, load_tile_labels
     from bright_al.predictions import KEY, read_checked, vote_aggregator
     from bright_al.splits import TEST, SplitManifest
-    from bright_al.web_map import tile_bounds, to_map
+    from bright_al.web_map import POOL_ROLE, context_role, tile_bounds, to_map
 
     agg = vote_aggregator(sorted((a.p3 / "configs").glob("*.yaml")))
     run = a.p3 / "runs" / "p3_core_s0"
@@ -68,17 +68,21 @@ def prepare(a) -> None:
         raise ValueError(f"footprint centroids are up to {worst:.3f} m from the F1 building table")
 
     shown = set(zip(table.tile, table.ann_id))
-    context, blocks = {}, {}
+    context, blocks, tiles = {}, {}, {}
     for tile in manifest.tiles():
         s, labels = manifest[tile], load_tile_labels(zf.read(f"target_instance_level/{tile}_instance_damage.json"))
         g = labels.georef
         epsg[tile] = int(g["epsg"])
         for b in labels.buildings:
-            if (tile, b.ann_id) not in shown:     # pool, buffer and pixel-less buildings: true label only
+            if (tile, b.ann_id) not in shown:     # pool, buffer and pixel-less buildings: true label and role only
+                role = context_role(s, b.ann_id)
+                if s.split == TEST and role == POOL_ROLE:
+                    raise ValueError(f"{tile} building {b.ann_id}: usable test building without a prediction")
                 context.setdefault(s.city, []).append({"tile": tile, "ring": to_map(b.polygon, g),
-                                                       "props": {"t": int(b.label)}})
+                                                       "props": {"t": int(b.label), "s": role}})
+        x0, y0, x1, y1 = tile_bounds(g, labels.width, labels.height)
+        tiles[tile] = {"city": s.city, "split": s.split, "epsg": epsg[tile], "bounds": [x0, y0, x1, y1]}
         if s.split == TEST:
-            x0, y0, x1, y1 = tile_bounds(g, labels.width, labels.height)
             blk = blocks.setdefault(s.block, {"city": s.city, "epsg": epsg[tile], "bounds": [x0, y0, x1, y1]})
             if blk["epsg"] != epsg[tile]:
                 raise ValueError(f"block {s.block} spans two map projections")
@@ -89,7 +93,7 @@ def prepare(a) -> None:
         blocks[name].update(buildings=int(len(rows)), destroyed=int((rows.truth == 3).sum()))
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "buildings_utm.json").write_text(json.dumps({"epsg": epsg, "cities": cities, "context": context,
-                                                        "blocks": blocks}), encoding="utf-8")
+                                                        "blocks": blocks, "tiles": tiles}), encoding="utf-8")
     counts = {c: len(v) for c, v in cities.items()}
     print(f"{len(table)} test buildings, {int((table.truth == 3).sum())} destroyed, {sum(map(len, context.values()))} "
           f"context buildings, {len(blocks)} test blocks, EPSG {sorted(set(epsg.values()))}, centroid check "
@@ -122,7 +126,25 @@ def _write(path: Path, feats: list[dict], kind: str = "Polygon") -> None:
     path.write_text(json.dumps(geo, separators=(",", ":")), encoding="utf-8")
 
 
-def project(_a) -> None:
+def _holdout_tiles(target_zip: Path, known: set[str]) -> list[dict]:
+    """Türkiye tiles with pixel labels but no published building labels (the 2026 holdout): their extents."""
+    import zipfile
+
+    import rasterio
+
+    out = []
+    for name in zipfile.ZipFile(target_zip).namelist():
+        tile = Path(name).name.replace("_building_damage.tif", "")
+        if not tile.startswith("turkey-earthquake_") or tile in known:
+            continue
+        with rasterio.open(f"/vsizip/{target_zip.resolve().as_posix()}/{name}") as r:
+            x0, y0, x1, y1 = r.bounds
+            code = r.crs.to_epsg()
+        out.append({"tile": tile, "epsg": code, "ring": [[x0, y1], [x1, y1], [x1, y0], [x0, y0], [x0, y1]]})
+    return out
+
+
+def project(a) -> None:
     import numpy as np
     from rasterio.warp import transform
 
@@ -140,7 +162,21 @@ def project(_a) -> None:
                 by_epsg.setdefault(data["epsg"][f["tile"]], []).append(f["ring"])
     for block in data["blocks"].values():
         by_epsg.setdefault(block["epsg"], []).append(block["ring"])
+    for t in data["tiles"].values():
+        x0, y0, x1, y1 = t["bounds"]
+        t["ring"] = [[x0, y1], [x1, y1], [x1, y0], [x0, y0], [x0, y1]]
+        by_epsg.setdefault(t["epsg"], []).append(t["ring"])
+    holdout = _holdout_tiles(a.target_zip, set(data["tiles"]))
+    for t in holdout:
+        by_epsg.setdefault(t["epsg"], []).append(t["ring"])
     _to_wgs84(by_epsg, transform)
+    centre = lambda ring: np.mean(ring[:4], axis=0)
+    known = [(centre(t["ring"]), t["city"]) for t in data["tiles"].values()]
+    for t in holdout:                        # a holdout tile belongs to the settlement of its nearest labelled tile
+        dist, city = min((float(np.hypot(*(centre(t["ring"]) - c))), name) for c, name in known)
+        if dist > 0.05:
+            raise ValueError(f"holdout tile {t['tile']} is {dist:.3f} degrees from every labelled tile")
+        t["city"] = city
 
     out = OUT / "site" / "data"
     out.mkdir(parents=True, exist_ok=True)
@@ -160,6 +196,12 @@ def project(_a) -> None:
                        "outcomes": {arm: outcomes(truth, [f["props"][arm] for f in feats]) for arm in ARMS},
                        "probability": {arm: probability_summary(truth, [f["props"][f"{arm}_p"] for f in feats])
                                        for arm in ARMS}}
+        ctx = [f["props"]["s"] for f in data["context"].get(city, [])]
+        index[city]["split"] = {
+            "test_tiles": sum(t["city"] == city and t["split"] == "test" for t in data["tiles"].values()),
+            "pool_tiles": sum(t["city"] == city and t["split"] == "pool" for t in data["tiles"].values()),
+            "holdout_tiles": sum(t["city"] == city for t in holdout),
+            "pool_buildings": ctx.count(0), "buffer_buildings": ctx.count(1), "pixelless_buildings": ctx.count(2)}
         every += [f["props"] for f in feats]
         audit[city] = {arm: audit_list(feats, arm) for arm in ARMS}
         total["buildings"] += len(feats)
@@ -172,13 +214,17 @@ def project(_a) -> None:
     _write(out / "blocks.geojson", [{"ring": b["ring"], "props": {"block": k, "city": b["city"],
                                                                   "destroyed": b["destroyed"]}}
                                     for k, b in sorted(data["blocks"].items())])
+    _write(out / "tiles.geojson", [{"ring": t["ring"], "props": {"role": t["split"], "city": t["city"]}}
+                                   for _, t in sorted(data["tiles"].items())]
+           + [{"ring": t["ring"], "props": {"role": "holdout", "city": t["city"]}} for t in holdout])
+    total["split"] = {k: sum(v["split"][k] for v in index.values()) for k in next(iter(index.values()))["split"]}
     (out / "audit.json").write_text(json.dumps(audit, separators=(",", ":")), encoding="utf-8")
     (out / "index.json").write_text(json.dumps({"cities": index, "total": total}, ensure_ascii=False),
                                     encoding="utf-8")
     size = sum(p.stat().st_size for p in out.iterdir()) / 1e6
     print(f"{len(index)} cities, {total['buildings']} test buildings ({total['destroyed']} destroyed), "
           f"{sum(v['context'] for v in index.values())} context buildings, {len(data['blocks'])} blocks, "
-          f"{size:.1f} MB; totals {({arm: total[arm] for arm in ARMS})}; wrote {out}")
+          f"{size:.1f} MB; split {total['split']}; totals {({arm: total[arm] for arm in ARMS})}; wrote {out}")
 
 
 def main():
@@ -190,7 +236,9 @@ def main():
     p.add_argument("--buildings", default="outputs/f1/turkey_buildings.csv", type=Path)
     p.add_argument("--instance-zip", type=Path,
                    default=Path("data/raw/zenodo_20072020/instance_labels/cvprw26_trainval_instance_labels.zip"))
-    sub.add_parser("project")
+    q = sub.add_parser("project")
+    q.add_argument("--target-zip", type=Path, default=Path("data/raw/zenodo_20072020/target/target.zip"),
+                   help="BRIGHT pixel labels: the extents of the tiles without building labels")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     {"prepare": prepare, "project": project}[a.step](a)

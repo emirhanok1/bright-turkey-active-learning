@@ -20,6 +20,8 @@
   --bar-off:#a3aab4;
   /* probability view: one-hue ordinal ramp (validated, light end 2.1:1 on the basemap); below 5 % stays neutral */
   --p1:#ec9268;--p2:#d65a3a;--p3:#a8221e;--p4:#6a090c;
+  /* split view: the report's split map (test orange, pool blue: categorical slots 2 and 1); unused stays neutral */
+  --stest:#f47230;--spool:#257de0;--sunused:#8a919b;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -48,6 +50,8 @@ select{width:100%;font:inherit;font-size:15px;font-weight:600;padding:8px 10px;b
 .legend{display:grid;grid-template-columns:14px 1fr auto;gap:6px 9px;align-items:center;font-size:13.5px}
 .sw{width:14px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 .sw.line{height:0;border-top:2px dashed #2b313b;box-shadow:none;border-radius:0}
+.sw.hatch{background:repeating-linear-gradient(135deg,#6b727c 0 1.4px,#f2f3f0 1.4px 4.5px)}
+.sw.none{background:#f2f3f0}
 .num{font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .summary{margin:10px 0 0;font-size:13.5px;color:var(--ink)}
 .summary b{font-weight:650}
@@ -126,6 +130,7 @@ details p{margin:8px 0}
           <label><input type="radio" name="view" value="pred"><span>Tahmin</span></label>
           <label><input type="radio" name="view" value="prob"><span>Olasılık</span></label>
           <label title="Gerçek etiket (BRIGHT)"><input type="radio" name="view" value="truth"><span>Gerçek</span></label>
+          <label title="Test, eğitim havuzu ve kullanılmayan alanlar"><input type="radio" name="view" value="split"><span>Bölme</span></label>
         </div>
         <span class="lbl" id="arm-l" style="margin-top:12px">Etiketlenecek binaları seçme yolu</span>
         <div class="seg" role="radiogroup" aria-labelledby="arm-l">
@@ -140,7 +145,7 @@ details p{margin:8px 0}
         <div class="legend" id="legend" aria-labelledby="legend-l"></div>
         <p class="summary" id="summary"></p>
       </section>
-      <section>
+      <section id="bars-sec">
         <span class="lbl" id="bars-l">Bulunan yıkılmış bina</span>
         <div class="scope" role="group" aria-label="Kapsam">
           <button id="scope-city" aria-pressed="true">Bu yerleşim</button>
@@ -167,6 +172,7 @@ details p{margin:8px 0}
           <p>6 Şubat 2023 depremlerinden etkilenen yedi yerleşimdeki binalar. Hasar etiketleri BRIGHT veri setinden; model, BRIGHT'ın hazır hasar modeli (DamageFormer), olay öncesi optik ve olay sonrası radar (SAR) görüntüsüne bakıyor.</p>
           <p>Model, eğitim bölgesindeki binaların yalnız <b>%5'inin</b> (4.233 bina) etiketiyle ince ayarlandı. Hangi binaların etiketleneceği üç yolla seçildi: <b>rastgele</b>; <b>entropi</b> (modelin en kararsız olduğu binalar); <b>k-center</b> (modelin gözünde birbirine en az benzeyen, havuzu en iyi kapsayan binalar).</p>
           <p><b>Kesik çizgili çerçeveler test blokları.</b> Modeller bu binaların etiketini hiç görmedi; tahminler yalnız burada gösterilir. Çerçeve dışındaki binaların etiketi eğitimde kullanılabildiği için yalnız gerçek etiketleri soluk renkle görünür.</p>
+          <p><b>Bölme</b> görünümü verinin nasıl ayrıldığını gösterir: turuncu test bölgesi, mavi etiketlerin seçildiği aday havuzu, gri teste 100 m'den yakın olduğu için kullanılmayan tampon binaları. Taralı karoların bina etiketlerini BRIGHT yayımlamadı (2026 yarışmasının gizli karoları); bu yüzden oralar boş. Hiç karo olmayan yerlerde BRIGHT'ın görüntüsü yok.</p>
           <p><b>Olasılık</b> görünümü, modelin her binaya verdiği "yıkılmış" olasılığını gösterir: uzman denetime en olası binalardan başlarsa kaç yıkılmış bina bulacağı panelde yazar.</p>
           <p>Bir binaya tıklayınca gerçek etiketi, üç modelin tahmini ve "yıkılmış" olasılığı görünür. Gösterilen modeller her yöntemin tohum 0 modelidir; test sonucuna bakılmadan önceden sabitlendi.</p>
         </details>
@@ -185,7 +191,8 @@ details p{margin:8px 0}
     kcenter: "Modelin gözünde birbirine en az benzeyen binalar seçildi."};
   const CLASS = {1: "hasarsız", 2: "hasarlı", 3: "yıkılmış"};
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const C = Object.fromEntries(["intact", "damaged", "destroyed", "hit", "miss", "fa", "other", "context", "p1", "p2", "p3", "p4"]
+  const C = Object.fromEntries(["intact", "damaged", "destroyed", "hit", "miss", "fa", "other", "context", "p1", "p2", "p3", "p4",
+    "stest", "spool", "sunused"]
     .map(k => [k, css(`--${k}`)]));
   const CLASS_COLOR = {1: C.intact, 2: C.damaged, 3: C.destroyed};
   const $ = id => document.getElementById(id);
@@ -216,9 +223,15 @@ details p{margin:8px 0}
     ["==", ["get", arm], 3], C.fa, C.other];
   const byProb = arm => ["step", ["get", `${arm}_p`], C.intact, 0.05, C.p1, 0.15, C.p2, 0.3, C.p3, 0.5, C.p4];
   const testColor = () => state.view === "truth" ? byClass("truth") : state.view === "pred" ? byClass(state.arm)
-    : state.view === "prob" ? byProb(state.arm) : byOutcome(state.arm);
+    : state.view === "prob" ? byProb(state.arm) : state.view === "split" ? C.stest : byOutcome(state.arm);
+  const noArm = () => state.view === "truth" || state.view === "split";
+  const showCtx = () => state.context || state.view === "split";
   const P_BINS = [[C.p4, "%50 ve üstü"], [C.p3, "%30–50"], [C.p2, "%15–30"], [C.p1, "%5–15"], [C.intact, "%5'ten az"]];
-  const ctxColor = () => state.view === "truth" ? byClass("t") : C.context;
+  const ctxColor = () => state.view === "truth" ? byClass("t")
+    : state.view === "split" ? ["match", ["get", "s"], 0, C.spool, C.sunused] : C.context;
+  const ROLE = {0: ["Aday havuzu binası", "Etiketlenecek binalar bu havuzdan seçildi; etiketi eğitimde kullanılabildiği için tahmin gösterilmez."],
+    1: ["Tampon binası", "Test bloğuna 100 m'den yakın. Komşu binalar birbirine benzediği için sızıntıyı önlemek amacıyla deneyde hiç kullanılmadı."],
+    2: ["Pikselsiz bina", "Ayak izinin içine görüntü pikseli düşmüyor; deneyde kullanılmadı."]};
 
   function syncHash() {
     const p = new URLSearchParams({city: state.city, view: state.view, arm: state.arm});
@@ -227,7 +240,22 @@ details p{margin:8px 0}
   }
 
   function legend() {
-    const c = index.cities[state.city], o = c.outcomes[state.arm];
+    const c = index.cities[state.city], o = c.outcomes[state.arm], sp = c.split;
+    if (state.view === "split") {
+      $("legend").innerHTML = [[`background:${C.stest}`, "Test binası (modeller etiketini hiç görmedi)", fmt(c.buildings)],
+        [`background:${C.spool}`, "Aday havuzu binası (etiketler buradan seçildi)", fmt(sp.pool_buildings)],
+        [`background:${C.sunused}`, "Kullanılmadı: tampon ya da pikselsiz", fmt(sp.buffer_buildings + sp.pixelless_buildings)],
+        ["", "Etiketi yayımlanmamış karo (BRIGHT gizli)", `${fmt(sp.holdout_tiles)} karo`, "hatch"],
+        ["", "Karo yok: BRIGHT bu alanı kapsamıyor", "", "none"]]
+        .map(([st, name, n, cls]) => `<span class="sw ${cls || ""}" style="${st}"></span><span>${name}</span><span class="num">${n}</span>`).join("")
+        + `<span class="sw line"></span><span>Test bloğu (${c.blocks})</span><span></span>`;
+      $("legend-l").textContent = "Lejant · verinin bölünmesi";
+      $("summary").innerHTML = `${CITY[state.city]}: <b>${fmt(sp.test_tiles)}</b> test karosunda <b>${fmt(c.buildings)}</b> bina, `
+        + `<b>${fmt(sp.pool_tiles)}</b> havuz karosunda <b>${fmt(sp.pool_buildings)}</b> aday bina. `
+        + `${fmt(sp.buffer_buildings + sp.pixelless_buildings)} bina teste çok yakın ya da pikselsiz olduğu için kullanılmadı. `
+        + (sp.holdout_tiles ? `<b>${fmt(sp.holdout_tiles)}</b> karonun bina etiketi yayımlanmadığı için taralı alanlar boş.` : "");
+      return;
+    }
     let rows;
     if (state.view === "errors") {
       rows = [[C.hit, "Bulunan yıkılmış", o.hit], [C.miss, "Kaçırılan yıkılmış", o.miss],
@@ -245,6 +273,7 @@ details p{margin:8px 0}
       + (state.view === "truth" && state.context
         ? `<span class="sw" style="background:linear-gradient(90deg,${C.destroyed}8c 50%,${C.intact}8c 50%)"></span><span>Soluk: eğitim bölgesi (yalnız gerçek etiket)</span><span class="num">${fmt(c.context)}</span>`
         : state.context ? `<span class="sw" style="background:${C.context}"></span><span>Eğitim bölgesi (tahmin gösterilmez)</span><span class="num">${fmt(c.context)}</span>` : "")
+      + (sp.holdout_tiles ? `<span class="sw hatch"></span><span>Etiketi yayımlanmamış karo (BRIGHT gizli)</span><span class="num">${fmt(sp.holdout_tiles)} karo</span>` : "")
       + `<span class="sw line"></span><span>Test bloğu (${c.blocks})</span><span></span>`;
     $("legend").innerHTML = html;
     $("legend-l").textContent = state.view === "truth" ? "Lejant · test bloklarındaki gerçek etiket"
@@ -271,7 +300,7 @@ details p{margin:8px 0}
     $("bars-l").textContent = prob ? "En olası 100 binada yıkılmış" : "Bulunan yıkılmış bina";
     const max = Math.max(1, ...Object.keys(ARM).map(value));
     $("bars").innerHTML = Object.keys(ARM).map(a => {
-      const h = value(a), on = a === state.arm && state.view !== "truth";
+      const h = value(a), on = a === state.arm && !noArm();
       return `<span class="name${on ? " on" : ""}">${ARM[a]}</span>
         <div class="track" title="${ARM[a]}: ${h} / ${total}"><div class="fill${on ? " on" : ""}" style="width:${100 * h / max}%"></div></div>
         <span class="num">${fmt(h)} / ${fmt(total)}</span>`;
@@ -282,11 +311,18 @@ details p{margin:8px 0}
     for (const name of loaded) {
       map.setPaintProperty(`${name}-fill`, "fill-color", testColor());
       map.setPaintProperty(`${name}-ctx`, "fill-color", ctxColor());
-      map.setPaintProperty(`${name}-ctx`, "fill-opacity", state.view === "truth" ? 0.55 : 0.85);
-      map.setLayoutProperty(`${name}-ctx`, "visibility", state.context ? "visible" : "none");
+      map.setPaintProperty(`${name}-ctx`, "fill-opacity", state.view === "truth" ? 0.55 : state.view === "split" ? 0.9 : 0.85);
+      map.setLayoutProperty(`${name}-ctx`, "visibility", showCtx() ? "visible" : "none");
     }
-    document.querySelectorAll('input[name=arm]').forEach(i => { i.disabled = state.view === "truth"; });
-    $("arm-hint").textContent = state.view === "truth" ? "Gerçek etiket görünümünde model seçimi kullanılmaz." : ARM_HINT[state.arm];
+    if (map.getLayer("tiles-fill")) {
+      const split = state.view === "split";
+      map.setPaintProperty("tiles-fill", "fill-opacity", split ? ["match", ["get", "role"], "test", 0.16, "pool", 0.1, 0] : 0);
+      map.setLayoutProperty("tiles-line", "visibility", split ? "visible" : "none");
+    }
+    document.querySelectorAll('input[name=arm]').forEach(i => { i.disabled = noArm(); });
+    $("arm-hint").textContent = state.view === "truth" ? "Gerçek etiket görünümünde model seçimi kullanılmaz."
+      : state.view === "split" ? "Bölme görünümünde model seçimi kullanılmaz." : ARM_HINT[state.arm];
+    $("bars-sec").hidden = state.view === "split";
     if (index) { legend(); bars(); renderAudit(); }
     syncHash();
   }
@@ -327,8 +363,9 @@ details p{margin:8px 0}
   function showPopup(p, isCtx, lngLat) {
     let html;
     if (isCtx) {
-      html = `<div class="pop"><h3>Eğitim bölgesi binası</h3><p class="meta">Gerçek etiket: ${tag(p.t)}</p>
-        <p class="note">Bu bölgenin etiketleri eğitimde kullanılabildiği için tahmin gösterilmez. Tahminler yalnız kesik çizgili test bloklarında.</p></div>`;
+      const [title, note] = ROLE[p.s] || ROLE[0];
+      html = `<div class="pop"><h3>${title}</h3><p class="meta">Gerçek etiket: ${tag(p.t)}</p>
+        <p class="note">${note} Tahminler yalnız kesik çizgili test bloklarında.</p></div>`;
     } else {
       const rows = Object.keys(ARM).map(a => `<tr><td>${ARM[a]}</td><td>${tag(p[a])}</td>
         <td><span class="pbar"><i style="width:${(100 * p[a + "_p"]).toFixed(0)}%"></i></span>%${(100 * p[a + "_p"]).toLocaleString("tr-TR", {maximumFractionDigits: 1})}</td></tr>`).join("");
@@ -341,10 +378,24 @@ details p{margin:8px 0}
 
   const select = id => { for (const n of loaded) map.setFilter(`${n}-sel`, ["==", ["get", "id"], id || ""]); };
 
+  const notePopup = (title, note, lngLat) => {
+    popup?.remove();
+    popup = new maplibregl.Popup({maxWidth: "300px"}).setLngLat(lngLat)
+      .setHTML(`<div class="pop"><h3>${title}</h3><p class="note">${note}</p></div>`).addTo(map);
+  };
+
   map.on("click", e => {
     const layers = [...loaded].flatMap(n => [`${n}-fill`, `${n}-ctx`]).filter(id => map.getLayer(id));
     const f = map.queryRenderedFeatures(e.point, {layers})[0];
-    if (!f) return;
+    if (!f) {                                 // empty ground: say why there is no building here
+      select("");
+      const tile = map.getLayer("tiles-fill") && map.queryRenderedFeatures(e.point, {layers: ["tiles-fill"]})[0];
+      if (!tile) notePopup("Burada BRIGHT verisi yok", "BRIGHT'ın uydu görüntüleri bu alanı kapsamıyor; bu yüzden bina gösterilmiyor.", e.lngLat);
+      else if (tile.properties.role === "holdout")
+        notePopup("Bina etiketi yayımlanmamış karo", "BRIGHT bu karonun görüntüsünü yayımladı ama bina etiketlerini 2026 yarışması için gizli tuttu. Etiket olmadığı için deneye girmedi ve haritada boş.", e.lngLat);
+      else popup?.remove();
+      return;
+    }
     const isCtx = f.layer.id.endsWith("-ctx");
     select(isCtx ? "" : f.properties.id);
     showPopup(f.properties, isCtx, e.lngLat);
@@ -354,7 +405,7 @@ details p{margin:8px 0}
   function auditRows() { return (audit?.[state.city] || {})[state.arm] || []; }
   function renderAudit() {
     const sec = $("audit-sec");
-    sec.hidden = state.view === "truth" || !audit;
+    sec.hidden = noArm() || !audit;
     if (sec.hidden) return;
     const rows = auditRows(), hits = rows.filter(r => r.truth === 3).length;
     $("audit-l").textContent = `Denetim listesi · ${ARM[state.arm]}`;
@@ -384,6 +435,16 @@ details p{margin:8px 0}
     const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: `denetim_listesi_${state.city}_${state.arm}.csv`});
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
   });
+
+  function hatch() {                         // 8 px diagonal hatch for the tiles without building labels
+    const s = 8, c = Object.assign(document.createElement("canvas"), {width: s, height: s}), g = c.getContext("2d");
+    g.strokeStyle = "rgba(95,102,112,0.7)";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    for (const d of [-s, 0, s]) { g.moveTo(d, s); g.lineTo(d + s, 0); }
+    g.stroke();
+    return g.getImageData(0, 0, s, s);
+  }
 
   function selectCity(name, focus = true) {
     state.city = name;
@@ -431,13 +492,21 @@ details p{margin:8px 0}
     }
     if (!index.cities[state.city]) state.city = "kahramanmaras";
     if (!ARM[state.arm]) state.arm = "kcenter";
-    if (!["errors", "pred", "prob", "truth"].includes(state.view)) state.view = "errors";
+    if (!["errors", "pred", "prob", "truth", "split"].includes(state.view)) state.view = "errors";
     document.querySelectorAll("input[name=view]").forEach(i => { i.checked = i.value === state.view; });
     document.querySelectorAll("input[name=arm]").forEach(i => { i.checked = i.value === state.arm; });
     const names = Object.keys(index.cities).sort((a, b) => CITY[a].localeCompare(CITY[b], "tr"));
     $("city").innerHTML = names.map(n => `<option value="${n}">${CITY[n]} · ${fmt(index.cities[n].destroyed)} yıkılmış</option>`).join("");
     for (const l of map.getStyle().layers)         // only BRIGHT footprints are drawn: no basemap buildings to confuse with them
       if (l["source-layer"] === "building") map.setLayoutProperty(l.id, "visibility", "none");
+    map.addImage("hatch", hatch());
+    map.addSource("tiles", {type: "geojson", data: "data/tiles.geojson"});
+    map.addLayer({id: "tiles-fill", type: "fill", source: "tiles",      // always drawn (transparent) so clicks can ask "which tile?"
+      paint: {"fill-color": ["match", ["get", "role"], "test", C.stest, "pool", C.spool, C.sunused], "fill-opacity": 0}});
+    map.addLayer({id: "holdout-hatch", type: "fill", source: "tiles", filter: ["==", ["get", "role"], "holdout"],
+      paint: {"fill-pattern": "hatch", "fill-opacity": 0.85}});
+    map.addLayer({id: "tiles-line", type: "line", source: "tiles", layout: {visibility: "none"},
+      paint: {"line-color": ["match", ["get", "role"], "test", C.stest, "pool", C.spool, "#6b727c"], "line-width": 0.7, "line-opacity": 0.6}});
     map.addSource("blocks", {type: "geojson", data: "data/blocks.geojson"});
     map.addLayer({id: "blocks-line", type: "line", source: "blocks",
       paint: {"line-color": "#2b313b", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1, 16, 2],

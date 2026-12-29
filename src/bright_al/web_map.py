@@ -30,6 +30,16 @@ def tile_bounds(georef: dict, width: int, height: int) -> tuple[float, float, fl
     return x0, y1 - height * georef["pixel_size_lat"], x0 + width * georef["pixel_size_lon"], y1
 
 
+POOL_ROLE, BUFFER_ROLE, PIXELLESS_ROLE = 0, 1, 2   # context buildings on the map's split view
+
+
+def context_role(tile_split, ann_id: int) -> int:
+    """Role of a building outside the test predictions: usable pool, buffered out, or pixel-less."""
+    if ann_id in tile_split.zero_pixel_ids:
+        return PIXELLESS_ROLE
+    return BUFFER_ROLE if ann_id in tile_split.buffer_ids else POOL_ROLE
+
+
 DESTROYED = 3
 OUTCOMES = ("hit", "miss", "false_alarm")      # destroyed found / destroyed missed / "destroyed" said wrongly
 

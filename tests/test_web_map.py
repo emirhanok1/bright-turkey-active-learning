@@ -50,3 +50,11 @@ def test_audit_list_orders_by_probability_and_places_each_building():
     out = audit_list(feats, "kcenter", k=2)
     assert [r["id"] for r in out] == ["b1", "b2"] and [r["rank"] for r in out] == [1, 2]
     assert (out[0]["lon"], out[0]["lat"], out[0]["truth"]) == (11.0, 1.0, 3)
+
+
+def test_context_role_orders_pixelless_before_buffer():
+    from types import SimpleNamespace
+
+    from bright_al.web_map import BUFFER_ROLE, PIXELLESS_ROLE, POOL_ROLE, context_role
+    s = SimpleNamespace(buffer_ids=frozenset({2, 3}), zero_pixel_ids=frozenset({3, 4}))
+    assert [context_role(s, i) for i in (1, 2, 3, 4)] == [POOL_ROLE, BUFFER_ROLE, PIXELLESS_ROLE, PIXELLESS_ROLE]
