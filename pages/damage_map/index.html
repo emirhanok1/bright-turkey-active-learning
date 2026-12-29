@@ -16,7 +16,7 @@
   /* damage classes: neutral intact + one-hue ordinal ramp (validated, light end 2.2:1 on the basemap) */
   --intact:#c9ced6;--damaged:#f08a65;--destroyed:#a50f15;
   /* error view: first three categorical slots (validated all-pairs; counts in the legend are the relief) */
-  --hit:#257de0;--miss:#f47230;--fa:#00b894;--other:#c7cdd5;--context:#e3e5e9;
+  --hit:#257de0;--miss:#f47230;--fa:#00b894;--other:#b3bac4;--context:#d5d9df;
   --bar-off:#a3aab4;
   /* probability view: one-hue ordinal ramp (validated, light end 2.1:1 on the basemap); below 5 % stays neutral */
   --p1:#ec9268;--p2:#d65a3a;--p3:#a8221e;--p4:#6a090c;
@@ -56,6 +56,7 @@ select{width:100%;font:inherit;font-size:15px;font-weight:600;padding:8px 10px;b
 .num{font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .summary{margin:10px 0 0;font-size:13.5px;color:var(--ink)}
 .summary b{font-weight:650}
+.summary .few{display:block;margin-top:6px;color:var(--ink-2)}
 .bars{display:grid;grid-template-columns:72px 1fr auto;gap:8px 10px;align-items:center;font-size:13px}
 .bars .name{color:var(--ink-2)}
 .bars .name.on{color:var(--ink);font-weight:650}
@@ -211,9 +212,10 @@ details p{margin:8px 0}
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), "top-right");
   map.addControl(new maplibregl.ScaleControl({unit: "metric"}), "bottom-right");
+  let styleReady = false;                   // a single missing basemap tile is no reason to warn
   map.on("error", e => {
     const m = String(e?.error?.message || "");
-    if (/style|tiles|glyph|sprite/i.test(m)) $("status").textContent = "Altlık harita yüklenemedi; binalar yine görünür.";
+    if (!styleReady && /style|glyph|sprite/i.test(m)) $("status").textContent = "Altlık harita yüklenemedi; binalar yine görünür.";
   });
 
   // paint expressions
@@ -280,18 +282,19 @@ details p{margin:8px 0}
     $("legend-l").textContent = state.view === "truth" ? "Lejant · test bloklarındaki gerçek etiket"
       : `Lejant · ${ARM[state.arm]}, test blokları`;
     const d = c.destroyed;
+    const few = d < 25 ? ` <span class="few">Bu yerleşimin test bloklarında yalnız ${fmt(d)} yıkılmış bina var; haritanın çoğu bu yüzden gri.</span>` : "";
     if (state.view === "prob") {
       const top = c.probability[state.arm].top["100"];
       $("summary").innerHTML = `Uzman, ${ARM[state.arm]} modelinin en olası gördüğü <b>100</b> binayı denetleseydi <b>${fmt(top)}</b> `
         + `yıkılmış bina bulurdu. ${CITY[state.city]} test bloklarından rastgele 100 binada beklenen: `
-        + `<b>${(100 * d / c.buildings).toLocaleString("tr-TR", {maximumFractionDigits: 1})}</b>.`;
+        + `<b>${(100 * d / c.buildings).toLocaleString("tr-TR", {maximumFractionDigits: 1})}</b>.` + few;
       return;
     }
     $("summary").innerHTML = state.view === "truth"
       ? `${CITY[state.city]} test bloklarında <b>${fmt(c.buildings)}</b> bina var, <b>${fmt(d)}</b> tanesi yıkılmış. `
         + (state.context ? `Eğitim bölgesindeki ${fmt(c.context)} bina da gerçek etiketiyle soluk renkte görünür.` : "")
       : `${CITY[state.city]} test bloklarındaki <b>${fmt(d)}</b> yıkılmış binanın <b>${fmt(o.hit)}</b> tanesini `
-        + `${ARM[state.arm]} buldu (${pct(o.hit, d)}). <b>${fmt(o.false_alarm)}</b> binaya yanlış "yıkılmış" dedi.`;
+        + `${ARM[state.arm]} buldu (${pct(o.hit, d)}). <b>${fmt(o.false_alarm)}</b> binaya yanlış "yıkılmış" dedi.` + few;
   }
 
   function bars() {
@@ -448,6 +451,7 @@ details p{margin:8px 0}
   }
 
   function selectCity(name, focus = true) {
+    if (!index) return;                     // the data has not arrived yet
     state.city = name;
     $("city").value = name;
     addCity(name);
@@ -484,6 +488,7 @@ details p{margin:8px 0}
   });
 
   map.on("load", async () => {
+    styleReady = true;
     try {
       index = await (await fetch("data/index.json")).json();
       audit = await (await fetch("data/audit.json")).json().catch(() => null);
