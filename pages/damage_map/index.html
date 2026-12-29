@@ -450,6 +450,32 @@ details p{margin:8px 0}
     return g.getImageData(0, 0, s, s);
   }
 
+  // settlements load as the map reaches them, not only through the list; the panel follows the one under the centre
+  let cityBox = {};
+  function extents(geo) {
+    const out = {};
+    for (const f of geo.features) {
+      const b = out[f.properties.city] || (out[f.properties.city] = [Infinity, Infinity, -Infinity, -Infinity]);
+      for (const [x, y] of f.geometry.coordinates[0]) {
+        b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y);
+      }
+    }
+    return out;
+  }
+  function followView() {
+    if (!index || map.getZoom() < 10) return;
+    const v = map.getBounds(), c = map.getCenter();
+    for (const [name, b] of Object.entries(cityBox))
+      if (b[0] <= v.getEast() && b[2] >= v.getWest() && b[1] <= v.getNorth() && b[3] >= v.getSouth()) addCity(name);
+    const here = Object.keys(cityBox).find(n => {
+      const b = cityBox[n];
+      return c.lng >= b[0] && c.lng <= b[2] && c.lat >= b[1] && c.lat <= b[3];
+    });
+    if (here && here !== state.city) selectCity(here, false);
+  }
+  map.on("moveend", followView);
+  if (location.search.includes("debug")) window.__map = map;
+
   function selectCity(name, focus = true) {
     if (!index) return;                     // the data has not arrived yet
     state.city = name;
@@ -492,6 +518,7 @@ details p{margin:8px 0}
     try {
       index = await (await fetch("data/index.json")).json();
       audit = await (await fetch("data/audit.json")).json().catch(() => null);
+      cityBox = extents(await (await fetch("data/tiles.geojson")).json());
     } catch (e) {
       $("status").textContent = "Veri yüklenemedi; sayfayı yenile.";
       return;
