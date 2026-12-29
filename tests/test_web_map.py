@@ -40,3 +40,13 @@ def test_probability_summary_bins_and_top_k():
     s = probability_summary(truth, p)
     assert s["bins"] == [300, 1, 1, 1, 2]
     assert s["top"] == {"50": 2, "100": 2, "200": 2}
+
+
+def test_audit_list_orders_by_probability_and_places_each_building():
+    from bright_al.web_map import audit_list
+    sq = lambda x: [[x, 0], [x + 2, 0], [x + 2, 2], [x, 2], [x, 0]]
+    feats = [{"props": {"id": f"b{i}", "truth": t, "area": 10, "kcenter_p": p}, "ring": sq(10 * i)}
+             for i, (t, p) in enumerate([(1, 0.2), (3, 0.9), (2, 0.5)])]
+    out = audit_list(feats, "kcenter", k=2)
+    assert [r["id"] for r in out] == ["b1", "b2"] and [r["rank"] for r in out] == [1, 2]
+    assert (out[0]["lon"], out[0]["lat"], out[0]["truth"]) == (11.0, 1.0, 3)

@@ -51,3 +51,18 @@ def probability_summary(truth, p_destroyed) -> dict:
     order = np.argsort(-p, kind="stable")
     return {"bins": np.bincount(np.digitize(p, P_BINS), minlength=len(P_BINS) + 1).tolist(),
             "top": {str(k): int((truth[order[:k]] == DESTROYED).sum()) for k in TOP_K}}
+
+
+def audit_list(feats: list[dict], arm: str, k: int = 100) -> list[dict]:
+    """The k most probable destroyed buildings of one arm, most probable first: the map's audit list.
+
+    feats: {"props": {...}, "ring": [[lon, lat], ...]} with the ring already in WGS84; the position is the mean of
+    the ring's distinct vertices, close enough to fly to a footprint.
+    """
+    order = sorted(range(len(feats)), key=lambda i: -feats[i]["props"][f"{arm}_p"])[:k]
+    out = []
+    for rank, i in enumerate(order, 1):
+        q, ring = feats[i]["props"], feats[i]["ring"][:-1]
+        out.append({"rank": rank, "id": q["id"], "p": q[f"{arm}_p"], "truth": q["truth"], "area": q["area"],
+                    "lon": round(sum(x for x, _ in ring) / len(ring), 6), "lat": round(sum(y for _, y in ring) / len(ring), 6)})
+    return out

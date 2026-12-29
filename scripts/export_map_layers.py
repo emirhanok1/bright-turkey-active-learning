@@ -127,7 +127,7 @@ def project(_a) -> None:
     from rasterio.warp import transform
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-    from bright_al.web_map import OUTCOMES, outcomes, probability_summary
+    from bright_al.web_map import OUTCOMES, audit_list, outcomes, probability_summary
 
     data = json.loads((OUT / "buildings_utm.json").read_text(encoding="utf-8"))
     for block in data["blocks"].values():                       # tile bounds -> closed ring of the block outline
@@ -145,7 +145,7 @@ def project(_a) -> None:
     out = OUT / "site" / "data"
     out.mkdir(parents=True, exist_ok=True)
     index, total = {}, {"buildings": 0, "destroyed": 0, **{arm: dict.fromkeys(OUTCOMES, 0) for arm in ARMS}}
-    every = []                                                  # all test buildings, for the totals of the top-k
+    every, audit = [], {}                                       # all test buildings (top-k totals); audit lists
     for city, feats in data["cities"].items():
         _write(out / f"{city}.geojson", feats)
         _write(out / f"{city}_context.geojson", data["context"].get(city, []))
@@ -161,6 +161,7 @@ def project(_a) -> None:
                        "probability": {arm: probability_summary(truth, [f["props"][f"{arm}_p"] for f in feats])
                                        for arm in ARMS}}
         every += [f["props"] for f in feats]
+        audit[city] = {arm: audit_list(feats, arm) for arm in ARMS}
         total["buildings"] += len(feats)
         total["destroyed"] += index[city]["destroyed"]
         for arm in ARMS:
@@ -171,6 +172,7 @@ def project(_a) -> None:
     _write(out / "blocks.geojson", [{"ring": b["ring"], "props": {"block": k, "city": b["city"],
                                                                   "destroyed": b["destroyed"]}}
                                     for k, b in sorted(data["blocks"].items())])
+    (out / "audit.json").write_text(json.dumps(audit, separators=(",", ":")), encoding="utf-8")
     (out / "index.json").write_text(json.dumps({"cities": index, "total": total}, ensure_ascii=False),
                                     encoding="utf-8")
     size = sum(p.stat().st_size for p in out.iterdir()) / 1e6

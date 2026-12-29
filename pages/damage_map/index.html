@@ -62,6 +62,15 @@ select{width:100%;font:inherit;font-size:15px;font-weight:600;padding:8px 10px;b
 .scope button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
 .scope button:focus-visible{outline:2px solid var(--hit)}
 .row{display:flex;gap:8px;flex-wrap:wrap}
+.audit{list-style:none;margin:8px 0 10px;padding:0;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.audit li{display:grid;grid-template-columns:24px 1fr auto 84px;gap:6px;align-items:center;padding:6px 9px;font-size:13px;
+  cursor:pointer;border-top:1px solid var(--line-2)}
+.audit li:first-child{border-top:0}
+.audit li:hover,.audit li.on{background:var(--wash)}
+.audit li:focus-visible{outline:2px solid var(--hit);outline-offset:-2px}
+.audit .rk{color:var(--ink-3);font-variant-numeric:tabular-nums}
+.audit .pp{font-variant-numeric:tabular-nums;font-weight:600}
+.audit .tg{display:inline-flex;align-items:center;gap:5px;color:var(--ink-2);font-size:12px}
 .btn{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer;color:var(--ink);min-height:34px}
 .btn:hover{background:var(--wash)}
 .check{display:flex;gap:8px;align-items:center;font-size:13.5px;margin:0 0 10px;cursor:pointer}
@@ -139,6 +148,12 @@ details p{margin:8px 0}
         </div>
         <div class="bars" id="bars"></div>
       </section>
+      <section id="audit-sec">
+        <span class="lbl" id="audit-l">Denetim listesi</span>
+        <p class="hint" id="audit-hint" style="margin:0"></p>
+        <ol class="audit" id="audit" aria-label="Yıkılmış olasılığına göre sıralı binalar"></ol>
+        <button class="btn" id="audit-csv">Listeyi CSV olarak indir</button>
+      </section>
       <section>
         <label class="check"><input type="checkbox" id="ctx" checked> Eğitim bölgesindeki binaları göster</label>
         <div class="row">
@@ -180,7 +195,7 @@ details p{margin:8px 0}
   const params = new URLSearchParams(location.hash.slice(1));
   const state = {city: params.get("city") || "kahramanmaras", view: params.get("view") || "errors",
     arm: params.get("arm") || "kcenter", scope: "city", context: params.get("context") !== "0"};
-  let index = null, popup = null;
+  let index = null, audit = null, popup = null;
   const loaded = new Set();
 
   const map = new maplibregl.Map({container: "map", style: "https://tiles.openfreemap.org/styles/positron",
@@ -272,7 +287,7 @@ details p{margin:8px 0}
     }
     document.querySelectorAll('input[name=arm]').forEach(i => { i.disabled = state.view === "truth"; });
     $("arm-hint").textContent = state.view === "truth" ? "Gerçek etiket görünümünde model seçimi kullanılmaz." : ARM_HINT[state.arm];
-    if (index) { legend(); bars(); }
+    if (index) { legend(); bars(); renderAudit(); }
     syncHash();
   }
 
@@ -296,6 +311,8 @@ details p{margin:8px 0}
       paint: {"line-color": "#ffffff", "line-width": 0.6, "line-opacity": 0.9}}, "blocks-line");
     map.addLayer({id: `${name}-hover`, type: "line", source: name, filter: ["==", ["get", "id"], ""],
       paint: {"line-color": "#191919", "line-width": 2}}, "blocks-line");
+    map.addLayer({id: `${name}-sel`, type: "line", source: name, filter: ["==", ["get", "id"], ""],
+      paint: {"line-color": "#191919", "line-width": 3.5}});
     for (const layer of [`${name}-fill`, `${name}-ctx`]) {
       map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
@@ -307,13 +324,9 @@ details p{margin:8px 0}
 
   const tag = v => `<span class="tagc"><span class="sw" style="background:${CLASS_COLOR[v]}"></span>${CLASS[v]}</span>`;
 
-  map.on("click", e => {
-    const layers = [...loaded].flatMap(n => [`${n}-fill`, `${n}-ctx`]).filter(id => map.getLayer(id));
-    const f = map.queryRenderedFeatures(e.point, {layers})[0];
-    if (!f) return;
-    const p = f.properties;
+  function showPopup(p, isCtx, lngLat) {
     let html;
-    if (f.layer.id.endsWith("-ctx")) {
+    if (isCtx) {
       html = `<div class="pop"><h3>Eğitim bölgesi binası</h3><p class="meta">Gerçek etiket: ${tag(p.t)}</p>
         <p class="note">Bu bölgenin etiketleri eğitimde kullanılabildiği için tahmin gösterilmez. Tahminler yalnız kesik çizgili test bloklarında.</p></div>`;
     } else {
@@ -323,7 +336,53 @@ details p{margin:8px 0}
         <table><tr><th>Seçme yolu</th><th>Tahmin</th><th>Yıkılmış olasılığı</th></tr>${rows}</table></div>`;
     }
     popup?.remove();
-    popup = new maplibregl.Popup({maxWidth: "340px"}).setLngLat(e.lngLat).setHTML(html).addTo(map);
+    popup = new maplibregl.Popup({maxWidth: "340px"}).setLngLat(lngLat).setHTML(html).addTo(map);
+  }
+
+  const select = id => { for (const n of loaded) map.setFilter(`${n}-sel`, ["==", ["get", "id"], id || ""]); };
+
+  map.on("click", e => {
+    const layers = [...loaded].flatMap(n => [`${n}-fill`, `${n}-ctx`]).filter(id => map.getLayer(id));
+    const f = map.queryRenderedFeatures(e.point, {layers})[0];
+    if (!f) return;
+    const isCtx = f.layer.id.endsWith("-ctx");
+    select(isCtx ? "" : f.properties.id);
+    showPopup(f.properties, isCtx, e.lngLat);
+  });
+
+  // audit list: the arm's most probable buildings in the selected settlement
+  function auditRows() { return (audit?.[state.city] || {})[state.arm] || []; }
+  function renderAudit() {
+    const sec = $("audit-sec");
+    sec.hidden = state.view === "truth" || !audit;
+    if (sec.hidden) return;
+    const rows = auditRows(), hits = rows.filter(r => r.truth === 3).length;
+    $("audit-l").textContent = `Denetim listesi · ${ARM[state.arm]}`;
+    $("audit-hint").textContent = `Modelin en olası gördüğü ${rows.length} bina, en olası en üstte. Bu listede ${hits} bina gerçekten yıkılmış. Satıra tıklayınca bina açılır.`;
+    $("audit").innerHTML = rows.map(r => `<li tabindex="0" data-i="${r.rank - 1}"><span class="rk">${r.rank}</span>
+      <span title="Bina ${r.id}">${r.id}</span><span class="pp">%${(100 * r.p).toLocaleString("tr-TR", {maximumFractionDigits: 1})}</span>
+      <span class="tg"><span class="sw" style="background:${CLASS_COLOR[r.truth]}"></span>${CLASS[r.truth]}</span></li>`).join("");
+  }
+  function openAudit(i) {
+    const r = auditRows()[i];
+    if (!r) return;
+    document.querySelectorAll("#audit li").forEach((li, k) => li.classList.toggle("on", k === i));
+    select(r.id);
+    map.flyTo({center: [r.lon, r.lat], zoom: 18, duration: 800});
+    map.once("moveend", () => {
+      const f = map.querySourceFeatures(state.city, {filter: ["==", ["get", "id"], r.id]})[0];
+      if (f) showPopup(f.properties, false, [r.lon, r.lat]);
+    });
+  }
+  $("audit").addEventListener("click", e => { const li = e.target.closest("li"); if (li) openAudit(+li.dataset.i); });
+  $("audit").addEventListener("keydown", e => { const li = e.target.closest("li"); if (li && e.key === "Enter") openAudit(+li.dataset.i); });
+  $("audit-csv").addEventListener("click", () => {
+    const head = "sira;bina;yikilmis_olasiligi;gercek_etiket;alan_m2;boylam;enlem;yerlesim;secme_yolu";
+    const dec = x => String(x).replace(".", ",");   // Turkish spreadsheets: ";" separates, "," is the decimal mark
+    const body = auditRows().map(r => [r.rank, r.id, dec(r.p), CLASS[r.truth], r.area, dec(r.lon), dec(r.lat), CITY[state.city], ARM[state.arm]].join(";"));
+    const blob = new Blob(["\ufeff" + [head, ...body].join("\r\n")], {type: "text/csv;charset=utf-8"});
+    const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: `denetim_listesi_${state.city}_${state.arm}.csv`});
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
   });
 
   function selectCity(name, focus = true) {
@@ -365,6 +424,7 @@ details p{margin:8px 0}
   map.on("load", async () => {
     try {
       index = await (await fetch("data/index.json")).json();
+      audit = await (await fetch("data/audit.json")).json().catch(() => null);
     } catch (e) {
       $("status").textContent = "Veri yüklenemedi; sayfayı yenile.";
       return;
