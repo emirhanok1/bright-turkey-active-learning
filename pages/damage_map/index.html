@@ -20,8 +20,9 @@
   --bar-off:#a3aab4;
   /* probability view: one-hue ordinal ramp (validated, light end 2.1:1 on the basemap); below 5 % stays neutral */
   --p1:#ec9268;--p2:#d65a3a;--p3:#a8221e;--p4:#6a090c;
-  /* split view: the report's split map (test orange, pool blue: categorical slots 2 and 1); unused stays neutral */
-  --stest:#f47230;--spool:#257de0;--sunused:#8a919b;
+  /* split view: test aqua, pool blue (categorical slots 3 and 1, validated all-pairs); no orange or red here,
+     so a split colour is never read as damage; unused stays neutral */
+  --stest:#00b894;--spool:#257de0;--sunused:#8a919b;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
