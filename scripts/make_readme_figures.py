@@ -142,3 +142,51 @@ ax.set(xlim=(0, K * 1.42), ylim=(0, None), xlabel="Buildings inspected, most pro
        ylabel="Destroyed buildings found", title="Starting from the model's list finds far more destroyed buildings")
 save(fig, "readme_audit_curve.png")
 print("first 100:", {a: round(float(curves[a].mean(0)[99]), 1) for a in curves})
+
+
+# 5-6. flow diagrams (plain boxes and arrows, so they render everywhere)
+def box(ax, x, y, text, w=2.3, h=0.9, fill="#F2F4F7", edge="#B9BEC6", bold=False):
+    ax.add_patch(matplotlib.patches.FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0.02,rounding_size=0.12",
+                                                   facecolor=fill, edgecolor=edge, lw=1.2))
+    ax.text(x, y, text, ha="center", va="center", fontsize=10, color=INK, fontweight="bold" if bold else "normal")
+
+
+def arrow(ax, a, b, **kw):
+    ax.annotate("", xy=b, xytext=a, arrowprops=dict(arrowstyle="-|>", color=MUTED, lw=1.4, shrinkA=0, shrinkB=0, **kw))
+
+
+def canvas(w, h, xlim, ylim):
+    fig, ax = plt.subplots(figsize=(w, h))
+    ax.set(xlim=xlim, ylim=ylim)
+    ax.axis("off")
+    return fig, ax
+
+
+fig, ax = canvas(11, 2.6, (0, 13.6), (0, 3))
+box(ax, 1.3, 2.15, "Pre-event\noptical image", fill="#E6F0F8", edge="#0072B2")
+box(ax, 1.3, 0.85, "Post-event\nSAR image", fill="#E6F0F8", edge="#0072B2")
+box(ax, 4.2, 1.5, "DamageFormer\n(two-branch Swin\nTransformer)", w=2.6, h=1.3, bold=True)
+box(ax, 7.0, 1.5, "Per-pixel probabilities\nintact / damaged /\ndestroyed", w=2.5, h=1.3)
+box(ax, 9.9, 1.5, "Weighted vote\ninside each\nbuilding footprint", h=1.3)
+box(ax, 12.5, 1.5, "One label\nper building", w=1.9, fill="#FBE9DF", edge="#D55E00", bold=True)
+arrow(ax, (2.45, 2.0), (2.9, 1.7))
+arrow(ax, (2.45, 1.0), (2.9, 1.3))
+for a, b in ((5.5, 5.75), (8.25, 8.75), (11.05, 11.55)):
+    arrow(ax, (a, 1.5), (b, 1.5))
+save(fig, "readme_model.png")
+
+fig, ax = canvas(11, 3.4, (0, 13.6), (0, 4))
+box(ax, 1.4, 2.9, "Label 847 random\nbuildings (1%)", w=2.4, fill="#E6F0F8", edge="#0072B2")
+box(ax, 4.5, 2.9, "Fine-tune\nthe model", w=2.2, bold=True)
+box(ax, 7.6, 2.9, "Score every unlabelled\npool building", w=2.6)
+box(ax, 11.2, 2.9, "Select ~847 buildings\nrandom / entropy / k-center", w=3.5, fill="#FBE9DF", edge="#D55E00")
+box(ax, 7.6, 0.9, "Reveal their labels\n(budget +1%)", w=2.6)
+box(ax, 4.5, 0.9, "Evaluate on the\nfixed test blocks", w=2.2, fill="#EEF0F3")
+arrow(ax, (2.6, 2.9), (3.4, 2.9))
+arrow(ax, (5.6, 2.9), (6.3, 2.9))
+arrow(ax, (8.9, 2.9), (9.45, 2.9))
+arrow(ax, (11.2, 2.45), (8.9, 1.05), connectionstyle="arc3,rad=-0.25")
+arrow(ax, (6.7, 1.35), (5.2, 2.45), connectionstyle="arc3,rad=0.2")
+arrow(ax, (4.5, 2.45), (4.5, 1.35), ls="--")
+ax.text(12.6, 0.9, "4 rounds:\n1% → 5%\n(4,233 buildings)", ha="center", va="center", fontsize=9.5, color=MUTED)
+save(fig, "readme_al_loop.png")

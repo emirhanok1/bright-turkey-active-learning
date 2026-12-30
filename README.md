@@ -36,14 +36,7 @@ The classes are heavily imbalanced: about 2 in 100 buildings collapsed. A model 
 
 ### The model
 
-```mermaid
-flowchart LR
-    A["Pre-event optical image"] --> M["DamageFormer<br/>(two-branch Swin Transformer)"]
-    B["Post-event SAR image"] --> M
-    M --> P["Per-pixel probabilities<br/>intact / damaged / destroyed"]
-    P --> V["Weighted vote inside<br/>each building footprint"]
-    V --> L["One label per building"]
-```
+![From the two images to one label per building](docs/img/readme_model.png)
 
 - **Model:** DamageFormer from the BRIGHT benchmark. Training starts from the published weights that have never seen Türkiye and is fine-tuned on the buildings whose labels are revealed.
 - **Settings:** Türkiye has no separate validation set. All training settings (learning rate 1e-5, training amount, mixing in tiles from other disasters) were therefore chosen on a proxy target, the 2024 Noto earthquake, and then frozen. No Türkiye label was used to tune anything.
@@ -60,15 +53,7 @@ Neighbouring buildings look alike, so a random split would leak information and 
 
 ### The active-learning loop
 
-```mermaid
-flowchart LR
-    S["Label 847 random buildings (1%)"] --> T["Fine-tune the model"]
-    T --> E["Evaluate on the fixed test blocks"]
-    T --> Q["Score every unlabelled pool building"]
-    Q --> P["Select about 847 buildings<br/>random / entropy / k-center"]
-    P --> R["Reveal their labels"]
-    R --> T
-```
+![The active-learning loop](docs/img/readme_al_loop.png)
 
 The loop simulates an expert labelling buildings after the earthquake: labels stay hidden until a strategy picks a building. Four query rounds take the budget from 1% to 5%. The three strategies differ **only** in how they pick buildings; the starting buildings, model and training amount are identical.
 
