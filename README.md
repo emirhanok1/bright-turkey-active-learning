@@ -101,15 +101,15 @@ Active learning labels many more destroyed buildings than random selection (at 5
 
 - **Recall comes from class composition:** matched random reaches even higher recall (43.2% and 36.2%), but calls 915 to 1,397 buildings "destroyed" and its precision halves (16–19%).
 - **Precision and ranking come from the selection itself:** active learning sits up and to the right, closer to the upper bound.
-- **The simple stratified rule is not a substitute:** it matches k-center's class mix and recall, but its precision stays at the random level (20.8%). By the pre-registered rule it is worse than entropy on destroyed-building F1 (−7.1 points, −10.2 to −3.5) and not distinguishable from k-center.
+- **The simple stratified rule is not a substitute:** it matches k-center's class mix and recall, but its precision stays at the random level (20.8%). By the pre-specified rule it is worse than entropy on destroyed-building F1 (−7.1 points, −10.2 to −3.5) and not distinguishable from k-center.
 
 ### 3. What the model misses
 
 Error analysis looks at the 266 destroyed buildings the upper-bound model misses in all three of its seeds, the 110 it always finds, and its 95 consistent false alarms.
 
-- **Missed buildings look intact to the model:** most of them are called "intact", not "damaged". The active-learning models miss largely the same buildings (212–243 of the 266).
+- **Missed buildings look intact to the model:** most of them are called "intact", not "damaged". The active-learning models miss largely the same buildings (212–229 of the 266; random selection misses 243).
 - **They are dark in SAR:** inside the footprint, their median SAR brightness (within-tile percentile) is 58.1, against 64.9 for the destroyed buildings that are found (difference −6.9, 95% interval −10.2 to −4.6). They also sit in denser blocks (4.3 neighbours within 30 m, against 2.6).
-- **It is not a labelling error:** in a blind visual check with post-event optical imagery (Maxar Open Data), 80% of the missed and 79% of the found destroyed buildings looked destroyed, while only 1 of 20 false alarms did (shares exclude "can't tell" answers). That imagery was used only for this check, never by the model.
+- **Labelling error is unlikely to be the main cause:** in a blind visual check with post-event optical imagery (Maxar Open Data), 80% of the missed and 79% of the found destroyed buildings looked destroyed, while only 1 of 20 false alarms did (shares exclude "can't tell" answers). That imagery was used only for this check, never by the model.
 
 ### 4. The model relies on the pre-event optical image
 
